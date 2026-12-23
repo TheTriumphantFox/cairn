@@ -8,7 +8,11 @@ Near the bottom you will find that 2 + 2 = 4. Further up: there is no last prime
 
 ## Look at it
 
-The page in `site/` checks every proof in your browser as it loads, and each stone lands when it passes. Click one to read it and see what it stands on. "Break a proof" changes one number in one step of one proof, and everything that relied on it comes down.
+**https://thetriumphantfox.github.io/cairn/**
+
+The page checks every proof in your browser as it loads, and each stone lands when it passes. Click one to read it and see what it stands on. "Break a proof" changes one number in one step of one proof, and everything that relied on it comes down.
+
+To run it from your own copy:
 
 ```
 python3 -m http.server --directory site 8000
@@ -24,6 +28,8 @@ node check.js                       # the same, in another language
 python3 build.py                    # prove everything again from the sources
 ./check-all.sh                      # all of the above and the tests
 ```
+
+GitHub runs all of it on every push, and publishes the page only if everything passes.
 
 ## How it works
 

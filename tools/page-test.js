@@ -1,5 +1,6 @@
 // Drive the real page in Chrome and check what it says.
 //   node tools/page-test.js            (needs google-chrome-stable; serves site/ on loopback)
+//   node tools/page-test.js URL        test a copy that is already published
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 const { spawn } = require('child_process');
 const site = path.join(__dirname, '..', 'site');
@@ -24,7 +25,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const js = async (e) => (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result.value;
   const ok = (what, yes, got) => { console.log((yes ? 'pass  ' : 'FAIL  ') + what + (yes ? '' : '   got: ' + got)); if (!yes) failed++; };
   await send('Runtime.enable'); await send('Page.enable');
-  await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
+  await send('Page.navigate', { url: process.argv[2] || `http://127.0.0.1:${server.address().port}/` });
   const V = "document.getElementById('verdict').textContent";
   let v = '';
   for (let i = 0; i < 80 && !/All of them hold/.test(v); i++) { await wait(250); v = await js(V); }
