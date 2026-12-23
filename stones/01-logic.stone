@@ -1,0 +1,275 @@
+# The ground
+
+note
+  There are only two words the checker understands: "implies" (→) and "for all"
+  (∀). Every other word on this page has to be built out of them, and then has
+  to earn its usual meaning.
+
+define False := ∀ p : Prop, p
+  say The statement that would make everything true. If you ever prove it, stop.
+
+define True := False → False
+  say Something nobody can argue with.
+
+define ¬ (p : Prop) := p → False
+  say Not p: assuming p leads to disaster.
+
+define ∧ (p q : Prop) := ∀ r : Prop, (p → q → r) → r
+  say p and q: whatever follows from having both, follows.
+
+define ∨ (p q : Prop) := ∀ r : Prop, (p → r) → (q → r) → r
+  say p or q: whatever follows from each of them, follows.
+
+define ↔ (p q : Prop) := (p → q) ∧ (q → p)
+  say p exactly when q.
+
+define = (a b : N) := ∀ P : N → Prop, P a → P b
+  say Two numbers are equal when nothing true of the first is false of the second. (Leibniz had the idea.)
+
+theorem true: True
+  say True is true.
+  unfold True
+  assume h
+  exact h
+
+theorem false_elim: ∀ p : Prop, False → p
+  say From a contradiction, anything follows.
+  fix p
+  unfold False
+  assume h
+  exact h(p)
+
+theorem not_intro: ∀ p : Prop, (p → False) → ¬p
+  say To refute something, derive a contradiction from it.
+  fix p
+  unfold ¬
+  assume h
+  exact h
+
+theorem not_elim: ∀ p : Prop, ¬p → p → False
+  say A statement and its denial cannot both stand.
+  fix p
+  unfold ¬
+  assume h
+  exact h
+
+theorem and_intro: ∀ p q : Prop, p → q → p ∧ q
+  say Two truths make a joint truth.
+  fix p q
+  assume hp hq
+  unfold ∧
+  fix r
+  assume h
+  exact h(hp, hq)
+
+theorem and_left: ∀ p q : Prop, p ∧ q → p
+  say From "both", take the first.
+  fix p q
+  unfold ∧
+  assume h
+  apply h(p)
+  assume hp hq
+  exact hp
+
+theorem and_right: ∀ p q : Prop, p ∧ q → q
+  say From "both", take the second.
+  fix p q
+  unfold ∧
+  assume h
+  apply h(q)
+  assume hp hq
+  exact hq
+
+theorem or_left: ∀ p q : Prop, p → p ∨ q
+  say If the first holds, one of them does.
+  fix p q
+  assume hp
+  unfold ∨
+  fix r
+  assume h1 h2
+  exact h1(hp)
+
+theorem or_right: ∀ p q : Prop, q → p ∨ q
+  say If the second holds, one of them does.
+  fix p q
+  assume hq
+  unfold ∨
+  fix r
+  assume h1 h2
+  exact h2(hq)
+
+theorem or_elim: ∀ p q r : Prop, p ∨ q → (p → r) → (q → r) → r
+  say Proof by cases.
+  fix p q r
+  unfold ∨
+  assume h
+  exact h(r)
+
+theorem iff_intro: ∀ p q : Prop, (p → q) → (q → p) → (p ↔ q)
+  say Two arrows make an equivalence.
+  fix p q
+  assume h1 h2
+  unfold ↔
+  exact and_intro(p → q, q → p, h1, h2)
+
+theorem iff_forward: ∀ p q : Prop, (p ↔ q) → p → q
+  say Read an equivalence from left to right.
+  fix p q
+  unfold ↔
+  exact and_left(p → q, q → p)
+
+theorem iff_backward: ∀ p q : Prop, (p ↔ q) → q → p
+  say Read an equivalence from right to left.
+  fix p q
+  unfold ↔
+  exact and_right(p → q, q → p)
+
+theorem exists_intro: ∀ P : N → Prop, ∀ x, P x → ∃ y, P y
+  say To show there is one, show one.
+  fix P x
+  assume h
+  unfold ∃
+  fix r
+  assume g
+  exact g(x, h)
+
+theorem exists_elim: ∀ P : N → Prop, ∀ r : Prop, (∃ y, P y) → (∀ x, P x → r) → r
+  say If there is one, call it x and carry on.
+  fix P r
+  unfold ∃
+  assume h
+  exact h(r)
+
+theorem eq_refl: ∀ a, a = a
+  say Everything equals itself.
+  fix a
+  unfold =
+  fix P
+  assume h
+  exact h
+
+theorem subst: ∀ P : N → Prop, ∀ a b, a = b → P a → P b
+  say Equals may be swapped for equals.
+  fix P a b
+  unfold =
+  assume h
+  exact h(P)
+
+theorem eq_sym: ∀ a b, a = b → b = a
+  say Equality reads the same backwards.
+  fix a b
+  assume h
+  exact subst((λ x, x = a), a, b, h, eq_refl(a))
+
+theorem eq_trans: ∀ a b c, a = b → b = c → a = c
+  say Things equal to the same thing are equal to each other. This is Euclid's first common notion.
+  fix a b c
+  assume h g
+  exact subst((λ x, a = x), b, c, g, h)
+
+note
+  Now the five axioms: five things taken on trust, and the only five. Everything
+  above needed none of them. Each stone on this page says which of these it
+  finally rests on.
+
+axiom excluded_middle: ∀ p : Prop, p ∨ ¬p
+  say Every statement is true or false, even when nobody knows which.
+
+axiom zero_not_succ: ∀ n, ¬(S n = 0)
+  say Zero is where counting starts: it comes after nothing.
+
+axiom succ_injective: ∀ a b, S a = S b → a = b
+  say Counting never merges: different numbers have different successors.
+
+axiom induction: ∀ P : N → Prop, P 0 → (∀ n, P n → P (S n)) → ∀ n, P n
+  say What holds at zero, and passes from each number to the next, holds for all of them.
+
+axiom pick_spec: ∀ P : N → Prop, ∀ x, P x → P (pick P)
+  say If some number has a property, "pick" names one that does.
+
+# What excluded middle buys
+
+theorem by_contradiction: ∀ p : Prop, (¬p → False) → p
+  say If denying p is absurd, p holds.
+  fix p
+  assume h
+  either hp: p or hn: ¬p by excluded_middle(p)
+    case by hp
+    case by h, hn
+
+theorem not_not: ∀ p : Prop, ¬¬p ↔ p
+  say Two denials cancel.
+  fix p
+  split
+    case
+      assume h
+      contra g
+      by h, g
+    case by true
+
+theorem not_and: ∀ p q : Prop, ¬(p ∧ q) ↔ ¬p ∨ ¬q
+  say Not both: so at least one fails. (De Morgan)
+  fix p q
+  split
+    case
+      assume h
+      either hp: p or hn: ¬p by excluded_middle(p)
+        case
+          right
+          by h, hp
+        case by hn
+    case by true
+
+theorem not_or: ∀ p q : Prop, ¬(p ∨ q) ↔ ¬p ∧ ¬q
+  say Neither: so both fail. (De Morgan) This half needs no axiom at all.
+  by true
+
+theorem not_forall: ∀ P : N → Prop, ¬(∀ x, P x) ↔ ∃ x, ¬P x
+  say If something is not always so, there is a case where it fails. The proof does not say which one, and that is exactly what excluded middle costs.
+  fix P
+  split
+    case
+      assume h
+      contra g
+      have all: ∀ x, P x
+        fix x
+        contra hx
+        have e: ∃ y, ¬P y
+          use x
+          by hx
+        by g, e
+      by h, all
+    case
+      assume h
+      get x with hx: ¬P x by h
+      assume g
+      by hx, g(x)
+
+theorem not_exists: ∀ P : N → Prop, ¬(∃ x, P x) ↔ ∀ x, ¬P x
+  say If there is no example, everything is a counterexample.
+  fix P
+  split
+    case
+      assume h
+      fix x
+      assume hx
+      have e: ∃ y, P y
+        use x
+        by hx
+      by h, e
+    case
+      assume h g
+      get x with hx: P x by g
+      by h(x), hx
+
+theorem drinker: ∀ P : N → Prop, ∃ x, P x → ∀ y, P y
+  say In every bar there is someone such that, if they are drinking, everybody is. (True, and not as odd as it sounds: if somebody is not drinking, pick them.)
+  fix P
+  either all: ∀ y, P y or some: ¬(∀ y, P y) by excluded_middle
+    case
+      use 0
+      by all
+    case
+      get x with hx: ¬P x by not_forall(P), some
+      use x
+      by hx

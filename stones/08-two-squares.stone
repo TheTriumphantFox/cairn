@@ -1,0 +1,470 @@
+# Three numbers in one
+
+note
+  The next proof is about a finite set of triples (x, y, z). The two dances
+  want single numbers, so a triple is folded into one: write it in base m.
+
+define fold (m x y z : N) := x + m * (y + m * z)
+  say Three numbers below m, written as one number in base m.
+
+define first (m i : N) := i % m
+  say The last digit.
+
+define second (m i : N) := (i / m) % m
+  say The digit before it.
+
+define third (m i : N) := (i / m) / m
+  say All the rest.
+
+theorem div_unique: ∀ a b q r, a = b * q + r → r < b → a / b = q
+  say If it looks like the quotient, it is the quotient.
+  fix a b q r
+  assume h1 h2
+  have g1: a = b * (a / b) + a % b by div_spec, h2
+  have g2: a % b < b by mod_lt, h2
+  by division_unique(b, q, r, a / b, a % b)
+
+theorem fold_first: ∀ m x y z, x < m → first m (fold m x y z) = x
+  say Unfolding gives the first back.
+  fix m x y z
+  assume h
+  unfold first fold
+  apply mod_unique(_, _, y + m * z)
+    case by ring
+    case by h
+
+theorem fold_rest: ∀ m x y z, x < m → fold m x y z / m = y + m * z
+  say And what is left is the other two.
+  fix m x y z
+  assume h
+  unfold fold
+  apply div_unique(_, _, _, x)
+    case by ring
+    case by h
+
+theorem fold_second: ∀ m x y z, x < m → y < m → second m (fold m x y z) = y
+  say Unfolding gives the second back.
+  fix m x y z
+  assume h g
+  unfold second
+  rewrite fold_rest(m, x, y, z)
+  apply mod_unique(_, _, z)
+    case by ring
+    case by g
+
+theorem fold_third: ∀ m x y z, x < m → y < m → third m (fold m x y z) = z
+  say And the third.
+  fix m x y z
+  assume h g
+  unfold third
+  rewrite fold_rest(m, x, y, z)
+  apply div_unique(_, _, _, y)
+    case by ring
+    case by g
+
+theorem unfold_fold: ∀ m i, 0 < m → i = fold m (first m i) (second m i) (third m i)
+  say Unfold, fold again: nothing lost.
+  fix m i
+  assume h
+  unfold fold first second third
+  have a: i = m * (i / m) + i % m by div_spec
+  have b: i / m = m * (i / m / m) + (i / m) % m by div_spec
+  have c: m * (i / m) = m * (m * (i / m / m) + (i / m) % m) by rw ← b
+  by a, c
+
+theorem fold_bound: ∀ m x y z, x < m → y < m → z < m → fold m x y z < m * m * m
+  say A folded triple is not too big.
+  fix m x y z
+  assume h1 h2 h3
+  unfold fold
+  have a: m * (z + 1) ≤ m * m by mul_le_left
+  have b: m * (y + m * z + 1) ≤ m * (m * m) by mul_le_left, a, h2
+  by a, b, h1
+
+theorem same_parts: ∀ m i j, 0 < m → first m i = first m j → second m i = second m j → third m i = third m j → i = j
+  say Triples that agree part by part are the same number.
+  fix m i j
+  assume h a b c
+  have p: i = fold m (first m i) (second m i) (third m i) by unfold_fold
+  have q: j = fold m (first m j) (second m j) (third m j) by unfold_fold
+  rewrite a, b, c at p
+  by p, q
+
+# Primes that are two squares
+
+note
+  Which primes are a sum of two squares? 5 = 1 + 4, 13 = 4 + 9, 17 = 1 + 16,
+  29 = 4 + 25; but not 3, 7, 11, 19 or 23. Fermat claimed the pattern in 1640:
+  exactly 2 and the primes one more than a multiple of four. Euler needed years
+  to prove it. In 1990 Don Zagier published a proof one sentence long, and this
+  is that proof.
+
+  Picture a square of side x with four y-by-z rectangles around it, like the
+  sails of a windmill. Its area is x² + 4yz. Look at all the windmills whose
+  area is p. The same outline can usually be cut into a square and four
+  rectangles in a second way, and that pairs the windmills up. Only one windmill
+  has no other way to be cut, so the number of windmills is odd. Now pair them
+  up differently, by swapping y and z. An odd crowd cannot split into couples,
+  so some windmill has y = z, and its area is x² + (2y)².
+
+define windmill (p x y z : N) := 0 < x ∧ 0 < y ∧ 0 < z ∧ x * x + 4 * y * z = p
+  say A square of side x with four sails of y by z, and total area p.
+
+define recut (x y z x' y' z' : N) :=
+  (x + z < y ∧ x' = x + 2 * z ∧ y' = z ∧ y = x + z + z') ∨
+  (y < x + z ∧ x < 2 * y ∧ x + x' = 2 * y ∧ y' = y ∧ y + z' = x + z) ∨
+  (2 * y < x ∧ x = x' + 2 * y ∧ z' = y ∧ y + y' = x + z)
+  say The same outline, cut the other way. Which way that is depends on the shape of the sails.
+
+theorem windmill_bound: ∀ p x y z, windmill p x y z → x < p + 1 ∧ y < p + 1 ∧ z < p + 1
+  say A windmill of area p has no side longer than p, so there are finitely many.
+  fix p x y z
+  unfold windmill
+  assume h
+  have a: x * 1 ≤ x * x by mul_le_left, h
+  have b: y * 1 ≤ y * z by mul_le_left, h
+  have c: z * 1 ≤ z * y by mul_le_left, h
+  by h, a, b, c
+
+theorem recut_sym: ∀ p x y z x' y' z', windmill p x y z → windmill p x' y' z' → recut x y z x' y' z' → recut x' y' z' x y z
+  say Recutting twice gives back the first cut.
+  fix p x y z x' y' z'
+  unfold windmill recut
+  assume h g r
+  either a: x + z < y ∧ x' = x + 2 * z ∧ y' = z ∧ y = x + z + z' or b: y < x + z ∧ x < 2 * y ∧ x + x' = 2 * y ∧ y' = y ∧ y + z' = x + z or c: 2 * y < x ∧ x = x' + 2 * y ∧ z' = y ∧ y + y' = x + z by r
+    case
+      right
+      right
+      by a, h, g
+    case
+      right
+      left
+      by b, h, g
+    case
+      left
+      by c, h, g
+
+theorem recut_unique: ∀ x y z a b c a' b' c', recut x y z a b c → recut x y z a' b' c' → a = a' ∧ b = b' ∧ c = c'
+  say There is at most one other way to cut it.
+  fix x y z a b c a' b' c'
+  unfold recut
+  assume h g
+  split
+    case by h, g
+    case by h, g
+    case by h, g
+
+theorem recut_exists: ∀ p k x y z, prime p → p = 4 * k + 1 → windmill p x y z → ∃ x' y' z', windmill p x' y' z' ∧ recut x y z x' y' z'
+  say And there always is one, because p is prime. The two shapes that fall between the rules would make p a square or an even number.
+  fix p k x y z
+  assume hp hk h
+  unfold windmill at h
+  either a: x + z < y or a: x + z = y or a: y < x + z by trichotomy(x + z, y)
+    case
+      get w with hw: x + z + w = y by le_witness, a
+      use x + 2 * z, z, w
+      unfold windmill recut
+      split
+        case
+          split
+            case by h
+            case by h
+            case by a, hw
+            case
+              have e: x * x + 4 * (x + z + w) * z = p
+                rewrite hw
+                by h
+              by e
+        case
+          left
+          by a, hw
+    case
+      apply false_elim
+      have e: p = (y + z) * (y + z)
+        rewrite ← a
+        have e2: x * x + 4 * (x + z) * z = p
+          rewrite a
+          by h
+        by e2
+      have d: y + z ∣ p by dvd_intro(y + z, p, y + z)
+      either c: y + z = 1 or c: y + z = p by prime_divisor(p, y + z)
+        case by c, h
+        case
+          rewrite c at e
+          have g: p * 2 ≤ p * p by mul_le_left, prime_ge_two
+          by g, e, prime_ge_two(p)
+    case
+      either b: x < 2 * y or b: x = 2 * y or b: 2 * y < x by trichotomy(x, 2 * y)
+        case
+          get u with hu: x + u = 2 * y by le_witness(x, 2 * y), b
+          get v with hv: y + v = x + z by le_witness(y, x + z), a
+          use u, y, v
+          unfold windmill recut
+          split
+            case
+              split
+                case by b, hu
+                case by h
+                case by a, hv
+                case
+                  have e1: u * (x + u) = u * (2 * y) by rw hu
+                  have e2: x * (x + u) = x * (2 * y) by rw hu
+                  have e3: y * (x + u) = y * (2 * y) by rw hu
+                  have e4: y * (y + v) = y * (x + z) by rw hv
+                  by only e1, e2, e3, e4, h
+            case
+              right
+              left
+              by a, b, hu, hv
+        case
+          apply false_elim
+          have e: 2 * (2 * y * y + 2 * y * z) = 2 * (2 * k) + 1
+            have e2: x * x = 2 * y * (2 * y) by rw b
+            by e2, h, hk
+          by not_even_and_odd(2 * y * y + 2 * y * z, 2 * k)
+        case
+          get u with hu: 2 * y + u = x by le_witness(2 * y, x), b
+          use u, u + y + z, y
+          unfold windmill recut
+          split
+            case
+              split
+                case by b, hu
+                case by h
+                case by h
+                case
+                  have e: (2 * y + u) * (2 * y + u) = x * x by rw hu
+                  by only e, h
+            case
+              right
+              right
+              by b, hu
+
+theorem recut_alone: ∀ p k x y z, prime p → p = 4 * k + 1 → windmill p x y z → recut x y z x y z → x = 1 ∧ y = 1 ∧ z = k
+  say Just one windmill has no second cut: the thin cross, one square in the middle and four long arms.
+  fix p k x y z
+  assume hp hk h r
+  unfold windmill at h
+  unfold recut at r
+  have xy: x = y by r, h
+  have e: p = x * (x + 4 * z)
+    have e2: x * x = x * y by rw ← xy
+    have e3: x * z = y * z by rw ← xy
+    by e2, e3, h
+  have d: x ∣ p by dvd_intro(x, p, x + 4 * z)
+  either c: x = 1 or c: x = p by prime_divisor(p, x)
+    case
+      rewrite c at e
+      by e, hk, c, xy
+    case
+      apply false_elim
+      have g: x * 2 ≤ x * (x + 4 * z) by mul_le_left, h
+      by g, e, c, h
+
+define folded (p i : N) := windmill p (first (p + 1) i) (second (p + 1) i) (third (p + 1) i)
+  say The number i, unfolded, is a windmill of area p.
+
+define dance_recut (p i j : N) := folded p i ∧ folded p j ∧ recut (first (p + 1) i) (second (p + 1) i) (third (p + 1) i) (first (p + 1) j) (second (p + 1) j) (third (p + 1) j)
+  say The first dance: your partner is your other cut.
+
+define dance_swap (p i j : N) := folded p i ∧ folded p j ∧ first (p + 1) j = first (p + 1) i ∧ second (p + 1) j = third (p + 1) i ∧ third (p + 1) j = second (p + 1) i
+  say The second dance: your partner has the sails turned.
+
+theorem folded_intro: ∀ p x y z, windmill p x y z → ∃ i, folded p i ∧ first (p + 1) i = x ∧ second (p + 1) i = y ∧ third (p + 1) i = z
+  say Every windmill has a number.
+  fix p x y z
+  assume h
+  get hx: x < p + 1 and hy: y < p + 1 and hz: z < p + 1 by windmill_bound, h
+  have a: first (p + 1) (fold (p + 1) x y z) = x by fold_first
+  have b: second (p + 1) (fold (p + 1) x y z) = y by fold_second
+  have c: third (p + 1) (fold (p + 1) x y z) = z by fold_third
+  use fold (p + 1) x y z
+  unfold folded
+  rewrite a, b, c
+  by h, eq_refl
+
+theorem folded_bound: ∀ p i, folded p i → i < (p + 1) * (p + 1) * (p + 1)
+  say And the numbers do not run away.
+  fix p i
+  unfold folded
+  assume h
+  get hx: first (p + 1) i < p + 1 and hy: second (p + 1) i < p + 1 and hz: third (p + 1) i < p + 1 by windmill_bound, h
+  have e: i = fold (p + 1) (first (p + 1) i) (second (p + 1) i) (third (p + 1) i) by unfold_fold
+  have b: fold (p + 1) (first (p + 1) i) (second (p + 1) i) (third (p + 1) i) < (p + 1) * (p + 1) * (p + 1) by fold_bound
+  by e, b
+
+theorem recut_pairs: ∀ p k, prime p → p = 4 * k + 1 → pairing (dance_recut p) (folded p)
+  say The first dance is a dance.
+  fix p k
+  assume hp hk
+  unfold pairing
+  split
+    case
+      fix i
+      assume hi
+      have w: windmill p (first (p + 1) i) (second (p + 1) i) (third (p + 1) i) by def folded, hi
+      get x y z with h1: windmill p x y z and h2: recut (first (p + 1) i) (second (p + 1) i) (third (p + 1) i) x y z by recut_exists(p, k, _, _, _, hp, hk, w)
+      get j with j0: folded p j and j1: first (p + 1) j = x and j2: second (p + 1) j = y and j3: third (p + 1) j = z by folded_intro(p, x, y, z, h1)
+      use j
+      unfold dance_recut
+      rewrite j1, j2, j3
+      by only hi, j0, h2
+    case
+      fix i j
+      unfold dance_recut
+      assume h
+      get a: folded p i and b: folded p j and c: recut (first (p + 1) i) (second (p + 1) i) (third (p + 1) i) (first (p + 1) j) (second (p + 1) j) (third (p + 1) j) by h
+      have w: windmill p (first (p + 1) i) (second (p + 1) i) (third (p + 1) i) by only def folded, a
+      have w2: windmill p (first (p + 1) j) (second (p + 1) j) (third (p + 1) j) by only def folded, b
+      by only a, b, recut_sym(p, _, _, _, _, _, _, w, w2, c)
+    case
+      fix i j l
+      assume hi
+      unfold dance_recut
+      assume h g
+      get c: recut (first (p + 1) i) (second (p + 1) i) (third (p + 1) i) (first (p + 1) j) (second (p + 1) j) (third (p + 1) j) by only h
+      get d: recut (first (p + 1) i) (second (p + 1) i) (third (p + 1) i) (first (p + 1) l) (second (p + 1) l) (third (p + 1) l) by only g
+      by only same_parts(p + 1, j, l), recut_unique(_, _, _, _, _, _, _, _, _, c, d)
+
+theorem swap_pairs: ∀ p, pairing (dance_swap p) (folded p)
+  say So is the second.
+  fix p
+  unfold pairing
+  split
+    case
+      fix i
+      assume hi
+      have w: windmill p (first (p + 1) i) (third (p + 1) i) (second (p + 1) i)
+        unfold folded windmill at hi
+        unfold windmill
+        by hi
+      get j with j0: folded p j and j1: first (p + 1) j = first (p + 1) i and j2: second (p + 1) j = third (p + 1) i and j3: third (p + 1) j = second (p + 1) i by folded_intro(p, _, _, _, w)
+      use j
+      unfold dance_swap
+      by only hi, j0, j1, j2, j3
+    case
+      fix i j
+      unfold dance_swap
+      by true
+    case
+      fix i j l
+      assume hi
+      unfold dance_swap
+      assume h g
+      by only h, g, same_parts(p + 1, j, l)
+
+theorem two_squares: ∀ p k, prime p → p = 4 * k + 1 → ∃ a b, p = a ^ 2 + b ^ 2
+  say Every prime that is one more than a multiple of four is the sum of two squares. (Claimed by Fermat in 1640, proved by Euler, and by Zagier in one sentence.)
+  why In the dance of recutting, exactly one windmill dances alone. So the crowd is odd. So in the dance of swapping, somebody dances alone too: a windmill with square sails.
+  fix p k
+  assume hp hk
+  have p2: 2 ≤ p by prime_ge_two
+  have w: windmill p 1 1 k
+    unfold windmill
+    by hk, p2
+  get a with a0: folded p a and a1: first (p + 1) a = 1 and a2: second (p + 1) a = 1 and a3: third (p + 1) a = k by folded_intro(p, 1, 1, k, w)
+  have bound: ∀ i, folded p i → i < (p + 1) * (p + 1) * (p + 1) by folded_bound
+  have r: pairing (dance_recut p) (folded p) by recut_pairs(p, k)
+  have t: pairing (dance_swap p) (folded p) by swap_pairs
+  have ra: dance_recut p a a
+    unfold dance_recut
+    rewrite a1, a2, a3
+    have rr: recut 1 1 k 1 1 k
+      unfold recut
+      right
+      left
+      by hk, p2
+    by only a0, rr
+  have lone: ∀ i, folded p i → dance_recut p i i → i = a
+    fix i
+    assume hi h
+    unfold dance_recut at h
+    have wi: windmill p (first (p + 1) i) (second (p + 1) i) (third (p + 1) i) by only def folded, hi
+    get b1: first (p + 1) i = 1 and b2: second (p + 1) i = 1 and b3: third (p + 1) i = k by only recut_alone(p, k, _, _, _, hp, hk, wi), h
+    by only same_parts(p + 1, i, a), a1, a2, a3, b1, b2, b3
+  get i with i1: folded p i and i2: dance_swap p i i by only two_dances((p + 1) * (p + 1) * (p + 1), folded p, dance_recut p, dance_swap p, a, bound, r, t, a0, ra, lone)
+  use first (p + 1) i, 2 * second (p + 1) i
+  unfold dance_swap at i2
+  have same: second (p + 1) i = third (p + 1) i by only i2
+  unfold folded windmill at i1
+  rewrite ← same at i1
+  by only i1
+
+theorem square_mod_four: ∀ a, a ^ 2 ≡ 0 [4] ∨ a ^ 2 ≡ 1 [4]
+  say A square leaves remainder zero or one when divided by four.
+  fix a
+  either h: ∃ k, a = 2 * k or h: ∃ k, a = 2 * k + 1 by even_or_odd
+    case
+      get k with hk: a = 2 * k by h
+      left
+      apply cong_intro(4, _, _, 0, k * k)
+      rewrite hk
+      by ring
+    case
+      get k with hk: a = 2 * k + 1 by h
+      right
+      apply cong_intro(4, _, _, 0, k * k + k)
+      rewrite hk
+      by ring
+
+theorem not_two_squares: ∀ k a b, a ^ 2 + b ^ 2 ≠ 4 * k + 3
+  say And no number three more than a multiple of four ever is, prime or not.
+  fix k a b
+  assume e
+  have h: 3 ≡ a ^ 2 + b ^ 2 [4]
+    apply cong_intro(4, _, _, k, 0)
+    by e
+  have no: ∀ r, r < 3 → ¬(a ^ 2 + b ^ 2 ≡ r [4])
+    fix r
+    assume hr g
+    have c: 3 ≡ r [4] by only cong_trans(4, 3, a ^ 2 + b ^ 2, r, h, g)
+    by cong_small(4, 3, r), c
+  either x: a ^ 2 ≡ 0 [4] or x: a ^ 2 ≡ 1 [4] by square_mod_four
+    case
+      either y: b ^ 2 ≡ 0 [4] or y: b ^ 2 ≡ 1 [4] by square_mod_four
+        case by only no(0 + 0), cong_add(4, _, _, _, _, x, y)
+        case by only no(0 + 1), cong_add(4, _, _, _, _, x, y)
+    case
+      either y: b ^ 2 ≡ 0 [4] or y: b ^ 2 ≡ 1 [4] by square_mod_four
+        case by only no(1 + 0), cong_add(4, _, _, _, _, x, y)
+        case by only no(1 + 1), cong_add(4, _, _, _, _, x, y)
+
+theorem fermat_two_squares: ∀ p, prime p → ((∃ a b, p = a ^ 2 + b ^ 2) ↔ p = 2 ∨ ∃ k, p = 4 * k + 1)
+  say The whole story: a prime is a sum of two squares exactly when it is 2, or one more than a multiple of four.
+  fix p
+  assume hp
+  split
+    case
+      assume h
+      get a b with hab: p = a ^ 2 + b ^ 2 by h
+      get q r with e: p = 4 * q + r and hr: r < 4 by division(p, 4)
+      have r3: r ≠ 3
+        assume r3
+        by not_two_squares(q, a, b), hab, e, r3
+      have even: ∀ j, p = 2 * j → p = 2
+        fix j
+        assume hj
+        have d: 2 ∣ p by dvd_intro(2, p, j)
+        by prime_divisor(p, 2)
+      either c: r = 0 or c: r = 1 or c: r = 2 by trichotomy(r, 1), hr, r3
+        case
+          left
+          apply even(2 * q)
+          by e, c
+        case
+          right
+          use q
+          by e, c
+        case
+          left
+          apply even(2 * q + 1)
+          by e, c
+    case
+      assume h
+      either c: p = 2 or c: ∃ k, p = 4 * k + 1 by h
+        case
+          use 1, 1
+          by c
+        case
+          get k with hk: p = 4 * k + 1 by c
+          by only two_squares(p, k, hp, hk)

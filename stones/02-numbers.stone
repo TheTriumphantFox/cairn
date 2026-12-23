@@ -1,0 +1,609 @@
+# Recursion, built rather than assumed
+
+note
+  To define addition we want to say: start with a, then step up b times. Most
+  systems take the right to say such things as an axiom. Here it is a theorem.
+  The history of a recursion is a relation between steps and values; the value
+  at n is the one number that relation allows, and "pick" finds it.
+
+define reaches (z : N) (s : N → N → N) (n v : N) :=
+  ∀ R : N → N → Prop, R 0 z → (∀ k w, R k w → R (S k) (s k w)) → R n v
+  say Starting from z and applying the step s, you are at v after n steps.
+
+define rec (z : N) (s : N → N → N) (n : N) := pick (reaches z s n)
+  say The value after n steps.
+
+theorem reaches_zero: ∀ z, ∀ s : N → N → N, reaches z s 0 z
+  say Before any steps you are where you started.
+  fix z s
+  unfold reaches
+  fix R
+  assume h0 hs
+  by h0
+
+theorem reaches_succ: ∀ z, ∀ s : N → N → N, ∀ n v, reaches z s n v → reaches z s (S n) (s n v)
+  say One more step moves you one more step.
+  fix z s n v
+  unfold reaches
+  assume h
+  fix R
+  assume h0 hs
+  by hs(n, v), h(R, h0, hs)
+
+theorem reaches_zero_only: ∀ z, ∀ s : N → N → N, ∀ v, reaches z s 0 v → v = z
+  say Before any steps there is nowhere else to be.
+  fix z s v
+  unfold reaches
+  assume h
+  have base: 0 = 0 → z = z
+    assume e
+    by eq_refl(z)
+  have move: ∀ k w, (k = 0 → w = z) → (S k = 0 → s k w = z)
+    fix k w
+    assume g e
+    by zero_not_succ(k), e
+  have r: 0 = 0 → v = z
+    exact h((λ k w, k = 0 → w = z), base, move)
+  exact r(eq_refl(0))
+
+theorem reaches_succ_only: ∀ z, ∀ s : N → N → N, ∀ n v, reaches z s (S n) v → ∃ w, reaches z s n w ∧ v = s n w
+  say The last step of a journey came from the step before it.
+  fix z s n v
+  assume h
+  have base: reaches z s 0 z ∧ (∀ j, 0 = S j → ∃ w, reaches z s j w ∧ z = s j w)
+    split
+      case by reaches_zero
+      case
+        fix j
+        assume e
+        by zero_not_succ(j), eq_sym(0, S j, e)
+  have move: ∀ k u, (reaches z s k u ∧ (∀ j, k = S j → ∃ w, reaches z s j w ∧ u = s j w)) → (reaches z s (S k) (s k u) ∧ (∀ j, S k = S j → ∃ w, reaches z s j w ∧ s k u = s j w))
+    fix k u
+    assume g
+    get g1: reaches z s k u by g
+    split
+      case by reaches_succ, g1
+      case
+        fix j
+        assume e
+        have e2: k = j by succ_injective(k, j, e)
+        subst e2
+        use u
+        by g1, eq_refl(s k u)
+  unfold reaches at h
+  have r: reaches z s (S n) v ∧ (∀ j, S n = S j → ∃ w, reaches z s j w ∧ v = s j w)
+    exact h((λ k u, reaches z s k u ∧ (∀ j, k = S j → ∃ w, reaches z s j w ∧ u = s j w)), base, move)
+  have r2: ∀ j, S n = S j → ∃ w, reaches z s j w ∧ v = s j w by r
+  exact r2(n, eq_refl(S n))
+
+theorem reaches_rec: ∀ z, ∀ s : N → N → N, ∀ n, reaches z s n (rec z s n)
+  say Every number of steps leads somewhere.
+  fix z s n
+  have e: ∃ v, reaches z s n v
+    induct n
+      base
+        use z
+        by reaches_zero
+      step ih
+        get v with hv: reaches z s n v by ih
+        use s n v
+        by reaches_succ, hv
+  get v with hv: reaches z s n v by e
+  unfold rec
+  exact pick_spec(reaches z s n, v, hv)
+
+theorem reaches_unique: ∀ z, ∀ s : N → N → N, ∀ n v w, reaches z s n v → reaches z s n w → v = w
+  say Every number of steps leads to only one place.
+  fix z s n
+  induct n
+    base
+      fix v w
+      assume hv hw
+      have a: v = z by reaches_zero_only(z, s, v, hv)
+      have b: w = z by reaches_zero_only(z, s, w, hw)
+      by eq_trans(v, z, w), a, eq_sym(w, z, b)
+    step ih
+      fix v w
+      assume hv hw
+      get v' with a1: reaches z s n v' and a2: v = s n v' by reaches_succ_only(z, s, n, v, hv)
+      get w' with b1: reaches z s n w' and b2: w = s n w' by reaches_succ_only(z, s, n, w, hw)
+      have e: v' = w' by ih(v', w', a1, b1)
+      rewrite a2, b2, e
+
+theorem rec_zero: ∀ z, ∀ s : N → N → N, rec z s 0 = z
+  say Recursion, first law: it starts where you say.
+  fix z s
+  exact reaches_zero_only(z, s, rec z s 0, reaches_rec(z, s, 0))
+
+theorem rec_succ: ∀ z, ∀ s : N → N → N, ∀ n, rec z s (S n) = s n (rec z s n)
+  say Recursion, second law: it steps how you say. From here on, anything can be defined by saying how it starts and how it grows.
+  fix z s n
+  exact reaches_unique(z, s, S n, rec z s (S n), s n (rec z s n), reaches_rec(z, s, S n), reaches_succ(z, s, n, rec z s n, reaches_rec(z, s, n)))
+
+# Addition and multiplication
+
+define + (a b : N) := rec a (λ k r, S r) b
+  say Start at a, count up b times.
+
+define * (a b : N) := rec 0 (λ k r, r + a) b
+  say Start at nothing, add a, b times.
+
+theorem add_zero: ∀ a, a + 0 = a
+  say Adding nothing changes nothing.
+  fix a
+  unfold +
+  exact rec_zero(a, (λ k r, S r))
+
+theorem add_succ: ∀ a b, a + S b = S (a + b)
+  say Adding one more gives one more.
+  fix a b
+  unfold +
+  exact rec_succ(a, (λ k r, S r), b)
+
+theorem mul_zero: ∀ a, a * 0 = 0
+  say No copies of anything is nothing.
+  fix a
+  unfold *
+  exact rec_zero(0, (λ k r, r + a))
+
+theorem mul_succ: ∀ a b, a * S b = a * b + a
+  say One more copy adds one more a.
+  fix a b
+  unfold *
+  exact rec_succ(0, (λ k r, r + a), b)
+
+theorem two_plus_two: 2 + 2 = 4
+  say Two and two is four. Russell and Whitehead famously took hundreds of pages to reach 1 + 1 = 2.
+  rewrite add_succ, add_succ, add_zero
+
+theorem succ_eq: ∀ a, S a = a + 1
+  say "The next number" and "plus one" are the same thing.
+  fix a
+  rewrite add_succ, add_zero
+
+theorem induction_plus: ∀ P : N → Prop, P 0 → (∀ n, P n → P (n + 1)) → ∀ n, P n
+  say Induction, in the notation people use.
+  fix P
+  assume h0 hs
+  have hs': ∀ n, P n → P (S n)
+    fix n
+    assume h
+    exact subst(P, n + 1, S n, eq_sym(S n, n + 1, succ_eq(n)), hs(n, h))
+  exact induction(P, h0, hs')
+
+theorem add_one: ∀ a b, a + (b + 1) = a + b + 1
+  say Adding one more, in everyday notation.
+  fix a b
+  rewrite ← succ_eq(b), add_succ(a, b), succ_eq(a + b)
+
+theorem zero_add: ∀ a, 0 + a = a
+  say Nothing, plus a. Surprisingly this one needs induction: the definition only knows what happens on the right.
+  fix a
+  induct a
+    base
+      exact add_zero(0)
+    step ih
+      rewrite add_one, ih
+
+theorem one_add: ∀ a b, a + 1 + b = a + b + 1
+  say A one can move past anything.
+  fix a b
+  induct b
+    base
+      rewrite add_zero, add_zero
+    step ih
+      rewrite add_one, ih, add_one
+
+theorem add_comm: ∀ a b, a + b = b + a
+  say Order does not matter when adding.
+  fix a b
+  induct b
+    base
+      rewrite add_zero, zero_add
+    step ih
+      rewrite add_one, ih, one_add
+
+theorem add_assoc: ∀ a b c, a + b + c = a + (b + c)
+  say Grouping does not matter when adding.
+  fix a b c
+  induct c
+    base
+      rewrite add_zero, add_zero
+    step ih
+      rewrite add_one, ih, add_one, add_one
+
+theorem add_shuffle: ∀ a b c d, (a + b) + (c + d) = (a + c) + (b + d)
+  say Four piles, added in a different order.
+  fix a b c d
+  rewrite add_assoc(a, b, c + d), add_assoc(a, c, b + d), ← add_assoc(b, c, d), add_comm(b, c), add_assoc(c, b, d)
+
+theorem add_congr: ∀ a a' b b', a = a' → b = b' → a + b = a' + b'
+  say Equal parts make equal sums.
+  fix a a' b b'
+  assume h g
+  rewrite h, g
+
+theorem add_cancel: ∀ a b c, a + c = b + c → a = b
+  say What was added on both sides can be taken away.
+  fix a b c
+  induct c
+    base
+      rewrite add_zero, add_zero
+      by true
+    step ih
+      rewrite add_one, add_one, ← succ_eq(a + c), ← succ_eq(b + c)
+      assume h
+      exact ih(succ_injective(a + c, b + c, h))
+
+theorem zero_or_succ: ∀ n, n = 0 ∨ ∃ m, n = m + 1
+  say A number is zero, or it comes just after another.
+  fix n
+  induct n
+    base
+      left
+      by eq_refl(0)
+    step ih
+      right
+      use n
+      by eq_refl(n + 1)
+
+theorem succ_ne_zero: ∀ n, n + 1 ≠ 0
+  say One more than anything is something.
+  fix n
+  rewrite ← succ_eq
+  exact zero_not_succ(n)
+
+theorem add_eq_zero: ∀ a b, a + b = 0 → b = 0
+  say A sum is nothing only if its parts are nothing.
+  fix a b
+  either h: b = 0 or h: ∃ m, b = m + 1 by zero_or_succ(b)
+    case by h
+    case
+      get m with hm: b = m + 1 by h
+      rewrite hm, add_one
+      by succ_ne_zero(a + m)
+
+theorem mul_one_more: ∀ a b, a * (b + 1) = a * b + a
+  say One more copy adds one more a, in everyday notation.
+  fix a b
+  rewrite ← succ_eq, mul_succ
+
+theorem zero_mul: ∀ a, 0 * a = 0
+  say Copies of nothing are nothing.
+  fix a
+  induct a
+    base
+      exact mul_zero(0)
+    step ih
+      rewrite mul_one_more, ih, add_zero
+
+theorem mul_add: ∀ a b c, a * (b + c) = a * b + a * c
+  say Multiplication spreads over addition: a rectangle cut in two.
+  fix a b c
+  induct c
+    base
+      rewrite add_zero, mul_zero, add_zero
+    step ih
+      rewrite add_one, mul_one_more, ih, mul_one_more, add_assoc
+
+theorem add_mul: ∀ a b c, (a + b) * c = a * c + b * c
+  say The same cut, made the other way.
+  fix a b c
+  induct c
+    base
+      rewrite mul_zero, mul_zero, mul_zero, add_zero
+    step ih
+      rewrite mul_one_more, ih, mul_one_more, mul_one_more, add_shuffle
+
+theorem mul_one: ∀ a, a * 1 = a
+  say One copy of a is a.
+  fix a
+  rewrite mul_succ, mul_zero, zero_add
+
+theorem one_mul: ∀ a, 1 * a = a
+  say A copies of one is a.
+  fix a
+  induct a
+    base
+      exact mul_zero(1)
+    step ih
+      rewrite mul_one_more, ih
+
+theorem mul_comm: ∀ a b, a * b = b * a
+  say Order does not matter when multiplying: turn the rectangle on its side.
+  fix a b
+  induct b
+    base
+      rewrite mul_zero, zero_mul
+    step ih
+      rewrite mul_one_more, ih, add_mul, one_mul
+
+theorem mul_assoc: ∀ a b c, a * b * c = a * (b * c)
+  say Grouping does not matter when multiplying.
+  fix a b c
+  induct c
+    base
+      rewrite mul_zero, mul_zero, mul_zero
+    step ih
+      rewrite mul_one_more, ih, mul_one_more, mul_add
+
+theorem mul_shuffle: ∀ a b c d, (a * b) * (c * d) = (a * c) * (b * d)
+  say Four factors, multiplied in a different order.
+  fix a b c d
+  rewrite mul_assoc(a, b, c * d), mul_assoc(a, c, b * d), ← mul_assoc(b, c, d), mul_comm(b, c), mul_assoc(c, b, d)
+
+theorem mul_congr: ∀ a a' b b', a = a' → b = b' → a * b = a' * b'
+  say Equal factors make equal products.
+  fix a a' b b'
+  assume h g
+  rewrite h, g
+
+# Order
+
+define ≤ (a b : N) := ∃ k, a + k = b
+  say a is at most b when something can be added to a to reach b.
+
+define < (a b : N) := a + 1 ≤ b
+  say a is less than b when even one more than a is at most b.
+
+theorem le_add: ∀ a b, a ≤ a + b
+  say Adding never makes a number smaller. (There are no negative numbers here.)
+  fix a b
+  unfold ≤
+  use b
+  by eq_refl(a + b)
+
+theorem le_witness: ∀ a b, a ≤ b → ∃ k, a + k = b
+  say If a is at most b, there is a difference between them.
+  fix a b
+  unfold ≤
+  by true
+
+theorem le_of_eq: ∀ a b, a = b → a ≤ b
+  say Equal is a kind of "at most".
+  fix a b
+  assume h
+  rewrite ← h
+  unfold ≤
+  use 0
+  by add_zero
+
+theorem le_trans: ∀ a b c, a ≤ b → b ≤ c → a ≤ c
+  say At most, of at most, is at most.
+  fix a b c
+  assume h g
+  get k with hk: a + k = b by le_witness(a, b, h)
+  get m with hm: b + m = c by le_witness(b, c, g)
+  rewrite ← hm, ← hk, add_assoc
+  by le_add
+
+theorem zero_le: ∀ a, 0 ≤ a
+  say Zero is the smallest number.
+  fix a
+  unfold ≤
+  use a
+  by zero_add
+
+theorem le_or_lt: ∀ a b, a ≤ b ∨ b < a
+  say Any two numbers can be compared.
+  fix a b
+  unfold <
+  induct a
+    base
+      left
+      by zero_le
+    step ih
+      either h: a ≤ b or h: b + 1 ≤ a by ih
+        case
+          get k with hk: a + k = b by le_witness(a, b, h)
+          either z: k = 0 or z: ∃ m, k = m + 1 by zero_or_succ(k)
+            case
+              right
+              apply le_of_eq
+              rewrite ← hk, z, add_zero
+            case
+              get m with hm: k = m + 1 by z
+              left
+              rewrite ← hk, hm, add_one, ← one_add
+              by le_add
+        case
+          right
+          exact le_trans(b + 1, a, a + 1, h, le_add(a, 1))
+
+theorem no_room: ∀ a b, b + (a + 1) ≤ b → False
+  say You cannot add something and end up no higher.
+  fix a b
+  assume h
+  get k with hk: b + (a + 1) + k = b by le_witness(b + (a + 1), b, h)
+  have e: (a + k) + 1 + b = 0 + b
+    rewrite zero_add, ← one_add, add_comm(a + 1 + k, b), ← add_assoc, hk
+  by succ_ne_zero(a + k), add_cancel(a + k + 1, 0, b, e)
+
+theorem lt_irrefl: ∀ a, ¬(a < a)
+  say Nothing is less than itself.
+  fix a
+  unfold <
+  assume h
+  apply no_room(0, a)
+  rewrite zero_add
+  by h
+
+theorem lt_as_le: ∀ a b, a < b → a + 1 ≤ b
+  say Between a number and the next there is nothing.
+  fix a b
+  unfold <
+  by true
+
+theorem lt_of_not_le: ∀ a b, ¬(a ≤ b) → b < a
+  say If a is not at most b, it is more. (No axiom of excluded middle needed: comparing numbers always finishes.)
+  fix a b
+  assume h
+  by le_or_lt(a, b), h
+
+theorem le_of_not_lt: ∀ a b, ¬(a < b) → b ≤ a
+  say If a is not less than b, it is at least b.
+  fix a b
+  assume h
+  by le_or_lt(b, a), h
+
+theorem le_by_contra: ∀ a b, (b < a → False) → a ≤ b
+  say To show a is at most b, rule out more.
+  fix a b
+  assume h
+  by le_or_lt(a, b), h
+
+theorem lt_by_contra: ∀ a b, (b ≤ a → False) → a < b
+  say To show a is less than b, rule out the rest.
+  fix a b
+  assume h
+  by le_or_lt(b, a), h
+
+theorem le_antisymm: ∀ a b, a ≤ b → b ≤ a → a = b
+  say Two numbers that are each at most the other are the same.
+  fix a b
+  assume h g
+  get k with hk: a + k = b by le_witness(a, b, h)
+  either z: k = 0 or z: ∃ m, k = m + 1 by zero_or_succ(k)
+    case
+      rewrite ← hk, z, add_zero
+    case
+      get m with hm: k = m + 1 by z
+      apply false_elim
+      apply no_room(m, a)
+      rewrite ← hm, hk
+      by g
+
+theorem eq_by_squeeze: ∀ a b, (a < b → False) → (b < a → False) → a = b
+  say Neither less nor more: equal.
+  fix a b
+  assume h g
+  exact le_antisymm(a, b, le_by_contra(a, b, g), le_by_contra(b, a, h))
+
+theorem lt_or_gt: ∀ a b, a ≠ b → a < b ∨ b < a
+  say Different numbers are in some order.
+  fix a b
+  assume h
+  either p: a ≤ b or p: b < a by le_or_lt(a, b)
+    case
+      either q: b ≤ a or q: a < b by le_or_lt(b, a)
+        case by h, le_antisymm(a, b, p, q)
+        case by q
+    case by p
+
+theorem trichotomy: ∀ a b, a < b ∨ b < a ∨ a = b
+  say Less, more, or the same: there is no fourth thing.
+  fix a b
+  either p: a ≤ b or p: b < a by le_or_lt(a, b)
+    case
+      either q: b ≤ a or q: a < b by le_or_lt(b, a)
+        case by le_antisymm(a, b, p, q)
+        case by q
+    case by p
+
+theorem add_le_add: ∀ a b c d, a ≤ b → c ≤ d → a + c ≤ b + d
+  say Inequalities may be added.
+  fix a b c d
+  assume h g
+  get k with hk: a + k = b by le_witness(a, b, h)
+  get m with hm: c + m = d by le_witness(c, d, g)
+  rewrite ← hk, ← hm, add_shuffle
+  by le_add
+
+theorem mul_le_left: ∀ k a b, a ≤ b → k * a ≤ k * b
+  say Inequalities may be scaled.
+  fix k a b
+  assume h
+  get m with hm: a + m = b by le_witness(a, b, h)
+  rewrite ← hm, mul_add
+  by le_add
+
+# Teaching the builder arithmetic
+
+note
+  Proving things like (a + b)·(a + b) = a·a + 2·a·b + b·b one law at a time
+  gets old quickly. The next stones are the ones the builder itself leans on: it
+  sorts any expression into a standard form, a line at a time, using these. They
+  look dull. Nearly everything above them stands on them.
+
+theorem literal_add: ∀ a b c, a + b = c → a + S b = S c
+  say How to add on your fingers.
+  fix a b c
+  assume h
+  rewrite add_succ, h
+
+theorem literal_mul: ∀ a b c d, a * b = c → c + a = d → a * S b = d
+  say How to multiply on your fingers.
+  fix a b c d
+  assume h g
+  rewrite mul_succ, h, g
+
+theorem atom: ∀ x, x = x * 1 * 1 + 0
+  say The most elaborate way to write x.
+  fix x
+  rewrite mul_one, mul_one, add_zero
+
+theorem poly_add_left: ∀ m p q r, p + q = r → (m + p) + q = m + r
+  say Merging two sorted sums: take from the left.
+  fix m p q r
+  assume h
+  rewrite add_assoc, h
+
+theorem poly_add_right: ∀ m p q r, p + q = r → p + (m + q) = m + r
+  say Merging two sorted sums: take from the right.
+  fix m p q r
+  assume h
+  rewrite ← add_assoc, add_comm(p, m), add_assoc, h
+
+theorem poly_add_both: ∀ m a b c p q r, a + b = c → p + q = r → (m * a + p) + (m * b + q) = m * c + r
+  say Merging two sorted sums: collect like terms.
+  fix m a b c p q r
+  assume h g
+  rewrite ← h, ← g, mul_add, add_shuffle
+
+theorem mono_mul_left: ∀ x m n r, m * n = r → (x * m) * n = x * r
+  say Merging two sorted products: take from the left.
+  fix x m n r
+  assume h
+  rewrite mul_assoc, h
+
+theorem mono_mul_right: ∀ x m n r, m * n = r → m * (x * n) = x * r
+  say Merging two sorted products: take from the right.
+  fix x m n r
+  assume h
+  rewrite ← mul_assoc, mul_comm(m, x), mul_assoc, h
+
+theorem poly_scale_const: ∀ m a c d, a * c = d → (m * a) * c = m * d + 0
+  say A term times a plain number.
+  fix m a c d
+  assume h
+  rewrite mul_assoc, h, add_zero
+
+theorem poly_scale: ∀ m a n b q r c s t, m * n = r → a * b = c → (m * a) * q = s → (r * c + 0) + s = t → (m * a) * (n * b + q) = t
+  say A term times a sum.
+  fix m a n b q r c s t
+  assume h1 h2 h3 h4
+  rewrite ← h4, ← h3, ← h2, ← h1, mul_add, mul_shuffle, add_zero
+
+theorem poly_const_scale: ∀ c m b q d r, c * b = d → c * q = r → c * (m * b + q) = m * d + r
+  say A plain number times a sum.
+  fix c m b q d r
+  assume h g
+  rewrite ← g, ← h, mul_add, ← mul_assoc(c, m, b), mul_comm(c, m), mul_assoc(m, c, b)
+
+theorem poly_mul: ∀ t p q r s u, t * q = r → p * q = s → r + s = u → (t + p) * q = u
+  say A sum times a sum, one term at a time.
+  fix t p q r s u
+  assume h1 h2 h3
+  rewrite add_mul, h1, h2, h3
+
+theorem no_gap: ∀ a b d, a = b + (d + 1) → a ≤ b → False
+  say The one contradiction that all arithmetic arguments are boiled down to.
+  fix a b d
+  assume h g
+  rewrite h at g
+  exact no_room(d, b, g)
+
+theorem square_of_sum: ∀ a b, (a + b) * (a + b) = a * a + 2 * a * b + b * b
+  say The first thing worth doing with it. A square cut by a cross.
+  fix a b
+  by ring

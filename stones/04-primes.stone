@@ -1,0 +1,489 @@
+# Common divisors
+
+theorem bezout: ∀ a b, 0 < a → ∃ g x y, g ∣ a ∧ g ∣ b ∧ a * x = b * y + g
+  say Two rulers of lengths a and b can measure out a length that divides both of them.
+  why Among all the positive lengths the two rulers can measure, take the smallest. If it failed to divide a or b, the remainder would be a smaller one.
+  fix a b
+  assume ha
+  either z: b = 0 or z: ∃ b', b = b' + 1 by zero_or_succ
+    case
+      use a, 1, 0
+      rewrite z
+      split
+        case by dvd_refl
+        case by dvd_zero
+        case by ring
+  get b' with hb: b = b' + 1 by z
+  subst hb
+  get a' with ha': a = a' + 1 by zero_or_succ(a)
+  have some: ∃ d, 0 < d ∧ ∃ x y, a * x = (b' + 1) * y + d
+    use a
+    split
+      case by ha
+      case
+        use 1, 0
+        by ring
+  get d with h1: 0 < d ∧ (∃ x y, a * x = (b' + 1) * y + d) and hmin: ∀ m, m < d → ¬(0 < m ∧ ∃ x y, a * x = (b' + 1) * y + m) by least((λ d, 0 < d ∧ ∃ x y, a * x = (b' + 1) * y + d)), some
+  get x y with hd: 0 < d and hxy: a * x = (b' + 1) * y + d by h1
+  use d, x, y
+  split
+    case
+      get q r with hq: a = d * q + r and hr: r < d by division(a, d)
+      either r0: r = 0 or r0: 0 < r by le_or_lt(r, 0)
+        case
+          apply dvd_intro(d, a, q)
+          by hq, r0
+        case
+          have no: ¬(0 < r ∧ ∃ x y, a * x = (b' + 1) * y + r) by hmin
+          apply false_elim
+          apply no
+          split
+            case by r0
+            case
+              use 1 + b' * x * q, b' * y * q + d * q
+              calc
+                a * (1 + b' * x * q) = a + b' * q * (a * x) by ring
+                _ = a + b' * q * ((b' + 1) * y + d) by rw hxy
+                _ = (d * q + r) + b' * q * ((b' + 1) * y + d) by hq
+                _ = (b' + 1) * (b' * y * q + d * q) + r by ring
+    case
+      get q r with hq: b' + 1 = d * q + r and hr: r < d by division(b' + 1, d)
+      either r0: r = 0 or r0: 0 < r by le_or_lt(r, 0)
+        case
+          apply dvd_intro(d, b' + 1, q)
+          by hq, r0
+        case
+          have no: ¬(0 < r ∧ ∃ x y, a * x = (b' + 1) * y + r) by hmin
+          apply false_elim
+          apply no
+          split
+            case by r0
+            case
+              use b' * x * q + b' + 1, b' * y * q + d * q + a'
+              calc
+                a * (b' * x * q + b' + 1) = b' * q * (a * x) + a * (b' + 1) by ring
+                _ = b' * q * ((b' + 1) * y + d) + a * (b' + 1) by rw hxy
+                _ = b' * q * ((b' + 1) * y + d) + (a' + 1) * (b' + 1) by rw ha'
+                _ = b' * q * ((b' + 1) * y + d) + a' * (b' + 1) + (b' + 1) by ring
+                _ = b' * q * ((b' + 1) * y + d) + a' * (b' + 1) + (d * q + r) by hq
+                _ = (b' + 1) * (b' * y * q + d * q + a') + r by ring
+    case by hxy
+
+define gcd (a b : N) := pick (λ g, g ∣ a ∧ g ∣ b ∧ ∀ c, c ∣ a → c ∣ b → c ∣ g)
+  say The greatest common divisor: a common divisor that every other one divides.
+
+theorem gcd_spec: ∀ a b, gcd a b ∣ a ∧ gcd a b ∣ b ∧ ∀ c, c ∣ a → c ∣ b → c ∣ gcd a b
+  say There always is one.
+  fix a b
+  have e: ∃ g, g ∣ a ∧ g ∣ b ∧ ∀ c, c ∣ a → c ∣ b → c ∣ g
+    either ha: a = 0 or ha: 0 < a by le_or_lt(a, 0)
+      case
+        use b
+        rewrite ha
+        split
+          case by dvd_zero
+          case by dvd_refl
+          case by true
+      case
+        get g x y with h1: g ∣ a and h2: g ∣ b and h3: a * x = b * y + g by bezout, ha
+        use g
+        split
+          case by h1
+          case by h2
+          case
+            fix c
+            assume hca hcb
+            have p: c ∣ b * y + g
+              rewrite ← h3
+              by dvd_mul_right, hca
+            by dvd_of_add(c, b * y, g, p), dvd_mul_right(c, b, y, hcb)
+  get g with hg: g ∣ a ∧ g ∣ b ∧ ∀ c, c ∣ a → c ∣ b → c ∣ g by e
+  unfold gcd
+  exact pick_spec((λ g, g ∣ a ∧ g ∣ b ∧ ∀ c, c ∣ a → c ∣ b → c ∣ g), g, hg)
+
+theorem gcd_left: ∀ a b, gcd a b ∣ a
+  say It divides the first.
+  by gcd_spec
+
+theorem gcd_right: ∀ a b, gcd a b ∣ b
+  say It divides the second.
+  by gcd_spec
+
+theorem gcd_greatest: ∀ a b c, c ∣ a → c ∣ b → c ∣ gcd a b
+  say Every common divisor divides it.
+  fix a b c
+  assume h g
+  get s: ∀ c, c ∣ a → c ∣ b → c ∣ gcd a b by gcd_spec(a, b)
+  exact s(c, h, g)
+
+theorem gcd_unique: ∀ a b g, g ∣ a → g ∣ b → (∀ c, c ∣ a → c ∣ b → c ∣ g) → gcd a b = g
+  say And nothing else behaves that way.
+  fix a b g
+  assume h1 h2 h3
+  apply dvd_antisymm
+    case by h3, gcd_left, gcd_right
+    case by gcd_greatest
+
+theorem gcd_comm: ∀ a b, gcd a b = gcd b a
+  say It does not care about order.
+  fix a b
+  apply gcd_unique
+    case by gcd_right
+    case by gcd_left
+    case by gcd_greatest
+
+theorem gcd_zero: ∀ a, gcd a 0 = a
+  say Everything divides nothing, so a wins.
+  fix a
+  apply gcd_unique
+    case by dvd_refl
+    case by dvd_zero
+    case by true
+
+theorem gcd_add_multiple: ∀ a b k, gcd a (b + a * k) = gcd a b
+  say Adding copies of one to the other changes nothing.
+  fix a b k
+  apply gcd_unique
+    case by gcd_left
+    case by dvd_add, gcd_right, dvd_mul_right, gcd_left
+    case
+      fix c
+      assume h g
+      have h2: c ∣ a * k by dvd_mul_right
+      have g2: c ∣ a * k + b by g
+      have g3: c ∣ b by dvd_of_add(c, a * k, b)
+      by gcd_greatest
+
+theorem euclid_algorithm: ∀ a b, 0 < b → gcd a b = gcd b (a % b)
+  say Euclid's algorithm, about 300 BC: replace the pair by the smaller one and the remainder, and repeat until nothing is left over. The oldest algorithm still in daily use.
+  fix a b
+  assume hb
+  have h: a = b * (a / b) + a % b by div_spec
+  have g: gcd b (a % b + b * (a / b)) = gcd b (a % b) by gcd_add_multiple
+  have e: a % b + b * (a / b) = a by h
+  rewrite e at g
+  rewrite ← g
+  by gcd_comm
+
+define coprime (a b : N) := ∀ c, c ∣ a → c ∣ b → c = 1
+  say Nothing in common but one.
+
+theorem coprime_comm: ∀ a b, coprime a b → coprime b a
+  say Having nothing in common is mutual.
+  fix a b
+  unfold coprime
+  by true
+
+theorem coprime_iff_gcd: ∀ a b, coprime a b ↔ gcd a b = 1
+  say The same thing, said with the greatest common divisor.
+  fix a b
+  unfold coprime
+  split
+    case
+      assume h
+      by h, gcd_left, gcd_right
+    case
+      assume h
+      fix c
+      assume h1 h2
+      have g: c ∣ gcd a b by gcd_greatest
+      rewrite h at g
+      by dvd_one
+
+theorem bezout_coprime: ∀ a b, 0 < a → coprime a b → ∃ x y, a * x = b * y + 1
+  say With two rulers whose lengths share nothing, you can measure out one unit.
+  fix a b
+  assume ha h
+  unfold coprime at h
+  get g x y with h1: g ∣ a and h2: g ∣ b and h3: a * x = b * y + g by bezout, ha
+  have e: g = 1 by h
+  rewrite e at h3
+  use x, y
+  by h3
+
+theorem coprime_dvd_of_dvd_mul: ∀ a b c, coprime a b → a ∣ b * c → a ∣ c
+  say If a divides a product and shares nothing with the first factor, it divides the second.
+  fix a b c
+  assume h g
+  either ha: a = 0 or ha: 0 < a by le_or_lt(a, 0)
+    case
+      have b1: b = 1
+        unfold coprime at h
+        have z: b ∣ a
+          rewrite ha
+          by dvd_zero
+        by h, dvd_refl
+      rewrite b1, one_mul at g
+      by g
+    case
+      get x y with e: a * x = b * y + 1 by bezout_coprime, h, ha
+      have e2: b * c * y + c = a * (x * c)
+        calc
+          b * c * y + c = (b * y + 1) * c by ring
+          _ = a * x * c by rw ← e
+          _ = a * (x * c) by ring
+      have d: a ∣ b * c * y + c
+        rewrite e2
+        by dvd_mul
+      by dvd_of_add(a, b * c * y, c, d), dvd_mul_right
+
+theorem coprime_mul: ∀ a b c, coprime a b → coprime a c → coprime a (b * c)
+  say Sharing nothing with either factor means sharing nothing with the product.
+  fix a b c
+  assume h g
+  unfold coprime
+  fix d
+  assume h1 h2
+  have k: coprime d b
+    unfold coprime
+    fix e
+    assume e1 e2
+    unfold coprime at h
+    by h, dvd_trans(e, d, a)
+  have k2: d ∣ c by coprime_dvd_of_dvd_mul(d, b, c)
+  unfold coprime at g
+  by g
+
+theorem coprime_mul_dvd: ∀ a b c, coprime a b → a ∣ c → b ∣ c → a * b ∣ c
+  say Two divisors with nothing in common divide together.
+  fix a b c
+  assume h h1 h2
+  get k with hk: c = a * k by dvd_elim, h1
+  rewrite hk at h2
+  have g: b ∣ k by coprime_dvd_of_dvd_mul(b, a, k), coprime_comm
+  get m with hm: k = b * m by dvd_elim, g
+  apply dvd_intro(a * b, c, m)
+  rewrite hk, hm
+  by ring
+
+# Primes
+
+define prime (p : N) := 2 ≤ p ∧ ∀ d, d ∣ p → d = 1 ∨ d = p
+  say A number bigger than one that only one and itself divide.
+
+theorem prime_ge_two: ∀ p, prime p → 2 ≤ p
+  say One is not a prime.
+  fix p
+  unfold prime
+  by true
+
+theorem prime_divisor: ∀ p d, prime p → d ∣ p → d = 1 ∨ d = p
+  say What it means to be prime.
+  fix p d
+  unfold prime
+  by true
+
+theorem zero_dvd: ∀ a, 0 ∣ a → a = 0
+  say Zero divides only itself.
+  fix a
+  assume h
+  get k with hk: a = 0 * k by dvd_elim, h
+  by hk
+
+theorem two_prime: prime 2
+  say The only even one.
+  unfold prime
+  split
+    case by arith
+    case
+      fix d
+      assume h
+      have h1: d ≤ 2 by dvd_le
+      have h0: d ≠ 0
+        assume z
+        rewrite z at h
+        by zero_dvd(2)
+      either z: d = 1 or z: d = 2 by trichotomy(d, 1), h1
+        case by z
+        case by z
+
+theorem prime_coprime: ∀ p a, prime p → p ∤ a → coprime p a
+  say A prime shares nothing with a number it does not divide.
+  fix p a
+  assume hp h
+  unfold coprime
+  fix c
+  assume h1 h2
+  either g: c = 1 or g: c = p by prime_divisor
+    case by g
+    case
+      rewrite g at h2
+      by h, h2
+
+theorem euclid_lemma: ∀ p a b, prime p → p ∣ a * b → p ∣ a ∨ p ∣ b
+  say If a prime divides a product, it divides one of the factors. (Euclid, Elements VII.30) This is what makes primes the atoms of arithmetic.
+  fix p a b
+  assume hp h
+  either g: p ∣ a or g: p ∤ a by excluded_middle
+    case by g
+    case
+      right
+      by coprime_dvd_of_dvd_mul, prime_coprime, g
+
+theorem prime_dvd_pow: ∀ p a n, prime p → p ∣ a ^ n → p ∣ a
+  say A prime that divides a power divides the base.
+  fix p a n
+  assume hp
+  induct n
+    base
+      rewrite pow_zero
+      assume h
+      have e: p = 1 by dvd_one
+      by prime_ge_two(p), e
+    step ih
+      rewrite pow_succ
+      assume h
+      by euclid_lemma(p, a ^ n, a), ih
+
+theorem prime_dvd_prime: ∀ p q, prime p → prime q → p ∣ q → p = q
+  say One prime divides another only if they are the same.
+  fix p q
+  assume hp hq h
+  by prime_divisor(q, p), prime_ge_two(p)
+
+theorem exists_prime_divisor: ∀ n, 2 ≤ n → ∃ p, prime p ∧ p ∣ n
+  say Every number above one is divisible by some prime.
+  why Take the smallest divisor bigger than one. Anything dividing it would be a smaller divisor.
+  fix n
+  assume hn
+  have some: ∃ d, 2 ≤ d ∧ d ∣ n
+    use n
+    by hn, dvd_refl
+  get p with h1: 2 ≤ p ∧ p ∣ n and hmin: ∀ m, m < p → ¬(2 ≤ m ∧ m ∣ n) by least((λ d, 2 ≤ d ∧ d ∣ n)), some
+  use p
+  split
+    case
+      unfold prime
+      split
+        case by h1
+        case
+          fix d
+          assume hd
+          have le: d ≤ p by dvd_le
+          have dn: d ∣ n by dvd_trans(d, p, n)
+          have no: ¬(d < p ∧ 2 ≤ d)
+            assume bad
+            by hmin(d), dn, bad
+          have pos: d ≠ 0
+            assume z
+            rewrite z at hd
+            by zero_dvd(p), h1
+          either c: d < p or c: p ≤ d by le_or_lt(p, d)
+            case
+              either c2: 2 ≤ d or c2: d < 2 by le_or_lt(2, d)
+                case by no, c, c2
+                case
+                  left
+                  by c2, pos
+            case
+              right
+              by c, le
+    case by h1
+
+# There is no last prime
+
+define fact (n : N) := rec 1 (λ k r, r * (k + 1)) n
+  say n!, the product of the numbers from 1 to n.
+
+theorem fact_zero: 0! = 1
+  say An empty product is one.
+  unfold fact
+  exact rec_zero(1, (λ k r, r * (k + 1)))
+
+theorem fact_succ: ∀ n, (n + 1)! = n! * (n + 1)
+  say One more factor.
+  fix n
+  rewrite ← succ_eq(n)
+  unfold fact
+  rewrite rec_succ(1, (λ k r, r * (k + 1)), n), succ_eq(n)
+  by true
+
+theorem fact_pos: ∀ n, 0 < n!
+  say A factorial is never zero.
+  fix n
+  induct n
+    base
+      rewrite fact_zero
+      by arith
+    step ih
+      rewrite fact_succ
+      by mul_pos, ih
+
+theorem dvd_fact: ∀ n k, 0 < k → k ≤ n → k ∣ n!
+  say Every number up to n divides n!.
+  fix n k
+  assume hk
+  induct n
+    base
+      assume h
+      by arith
+    step ih
+      assume h
+      rewrite fact_succ
+      either c: k ≤ n or c: k = n + 1 by le_or_lt(k, n), h
+        case by dvd_mul_right, ih
+        case
+          rewrite c
+          by dvd_mul_left, dvd_refl
+
+theorem infinitely_many_primes: ∀ n, ∃ p, n < p ∧ prime p
+  say There is no last prime. (Euclid, Elements IX.20)
+  why Multiply together everything up to n and add one. Some prime divides the result. It cannot be one of the numbers up to n, because each of those divides the product and would have to divide 1 as well.
+  fix n
+  have big: 2 ≤ n! + 1 by fact_pos(n)
+  get p with hp: prime p and h: p ∣ n! + 1 by exists_prime_divisor, big
+  use p
+  split
+    case
+      contra small
+      have p2: 2 ≤ p by prime_ge_two
+      have g: p ∣ n! by dvd_fact, small, p2
+      have one: p = 1 by not_dvd_one_more
+      by one, p2
+    case by hp
+
+# Numbers that are not fractions
+
+theorem prime_root_irrational: ∀ p, prime p → ∀ b a, a * a = p * (b * b) → b = 0
+  say The square root of a prime is not a fraction. If a² = p·b², then b was zero all along.
+  why Infinite descent. From one solution, dividing by p gives a smaller one: a = p·c, so p·c² = b², so b = p·d, so c² = p·d². And there is no getting smaller forever.
+  fix p
+  assume hp
+  fix b
+  strong b ih
+  fix a
+  assume h
+  have p2: 2 ≤ p by prime_ge_two
+  have h1: p ∣ a * a
+    rewrite h
+    by dvd_mul
+  have h2: p ∣ a by euclid_lemma, h1
+  get c with hc: a = p * c by dvd_elim, h2
+  have e1: p * (p * (c * c)) = p * (b * b)
+    rewrite ← h, hc
+    by ring
+  have e2: p * (c * c) = b * b by mul_cancel(p, p * (c * c), b * b), p2
+  have h3: p ∣ b * b
+    rewrite ← e2
+    by dvd_mul
+  have h4: p ∣ b by euclid_lemma, h3
+  get d with hd: b = p * d by dvd_elim, h4
+  have e3: p * (c * c) = p * (p * (d * d))
+    rewrite e2, hd
+    by ring
+  have e4: c * c = p * (d * d) by mul_cancel(p, c * c, p * (d * d)), p2
+  either z: d = 0 or z: 0 < d by le_or_lt(d, 0)
+    case
+      rewrite hd, z
+      by ring
+    case
+      have small: d < b
+        have g: d * 2 ≤ d * p by mul_le_left
+        rewrite hd
+        by g
+      by ih(d, small, c, e4), z
+
+theorem sqrt_two_irrational: ∀ a b, a * a = 2 * (b * b) → b = 0
+  say No fraction squares to two. Legend says the Pythagoreans drowned the man who let this out.
+  fix a b
+  exact prime_root_irrational(2, two_prime, b, a)

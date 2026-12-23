@@ -1,0 +1,248 @@
+# Clock arithmetic
+
+define cong (m a b : N) := ∃ x y, a + m * x = b + m * y
+  say a ≡ b [m]: a and b show the same time on a clock with m hours.
+
+theorem cong_intro: ∀ m a b x y, a + m * x = b + m * y → a ≡ b [m]
+  say Winding both around until they meet.
+  fix m a b x y
+  assume h
+  unfold cong
+  use x, y
+  by h
+
+theorem cong_elim: ∀ m a b, a ≡ b [m] → ∃ x y, a + m * x = b + m * y
+  say The same, read backwards.
+  fix m a b
+  unfold cong
+  by true
+
+theorem cong_refl: ∀ m a, a ≡ a [m]
+  say Every time agrees with itself.
+  fix m a
+  apply cong_intro(m, a, a, 0, 0)
+  by ring
+
+theorem cong_of_eq: ∀ m a b, a = b → a ≡ b [m]
+  say Equal numbers show the same time on every clock.
+  fix m a b
+  assume h
+  rewrite h
+  by cong_refl
+
+theorem cong_sym: ∀ m a b, a ≡ b [m] → b ≡ a [m]
+  say Agreement is mutual.
+  fix m a b
+  assume h
+  get x y with e: a + m * x = b + m * y by cong_elim, h
+  apply cong_intro(m, b, a, y, x)
+  by e
+
+theorem cong_trans: ∀ m a b c, a ≡ b [m] → b ≡ c [m] → a ≡ c [m]
+  say And it passes along.
+  fix m a b c
+  assume h g
+  get x y with e: a + m * x = b + m * y by cong_elim, h
+  get u v with f: b + m * u = c + m * v by cong_elim, g
+  apply cong_intro(m, a, c, x + u, y + v)
+  by e, f
+
+theorem cong_add: ∀ m a b c d, a ≡ b [m] → c ≡ d [m] → a + c ≡ b + d [m]
+  say Clock times can be added.
+  fix m a b c d
+  assume h g
+  get x y with e: a + m * x = b + m * y by cong_elim, h
+  get u v with f: c + m * u = d + m * v by cong_elim, g
+  apply cong_intro(m, a + c, b + d, x + u, y + v)
+  by e, f
+
+theorem cong_mul: ∀ m a b c d, a ≡ b [m] → c ≡ d [m] → a * c ≡ b * d [m]
+  say And multiplied.
+  fix m a b c d
+  assume h g
+  get x y with e: a + m * x = b + m * y by cong_elim, h
+  get u v with f: c + m * u = d + m * v by cong_elim, g
+  apply cong_intro(m, a * c, b * d, a * u + x * c + m * x * u, b * v + y * d + m * y * v)
+  calc
+    a * c + m * (a * u + x * c + m * x * u) = (a + m * x) * (c + m * u) by ring
+    _ = (b + m * y) * (d + m * v) by rw e, f
+    _ = b * d + m * (b * v + y * d + m * y * v) by ring
+
+theorem cong_pow: ∀ m a b n, a ≡ b [m] → a ^ n ≡ b ^ n [m]
+  say And raised to powers.
+  fix m a b n
+  assume h
+  induct n
+    base
+      rewrite pow_zero, pow_zero
+      by cong_refl
+    step ih
+      rewrite pow_succ, pow_succ
+      by cong_mul, ih, h
+
+theorem cong_wind: ∀ m a k, a + m * k ≡ a [m]
+  say Full turns do not show.
+  fix m a k
+  apply cong_intro(m, a + m * k, a, 0, k)
+  by ring
+
+theorem cong_zero_of_dvd: ∀ m a, m ∣ a → a ≡ 0 [m]
+  say A multiple of m sits at the top of the clock.
+  fix m a
+  assume h
+  get k with hk: a = m * k by dvd_elim, h
+  apply cong_intro(m, a, 0, 0, k)
+  by hk
+
+theorem dvd_of_cong_zero: ∀ m a, a ≡ 0 [m] → m ∣ a
+  say And whatever sits at the top is a multiple of m.
+  fix m a
+  assume h
+  get x y with e: a + m * x = 0 + m * y by cong_elim, h
+  have g: m ∣ m * x + a
+    apply dvd_intro(m, m * x + a, y)
+    by e
+  by dvd_of_add(m, m * x, a, g), dvd_mul
+
+theorem cong_add_cancel: ∀ m a b c, a + c ≡ b + c [m] → a ≡ b [m]
+  say Turning both hands back by the same amount keeps them together.
+  fix m a b c
+  assume h
+  get x y with e: a + c + m * x = b + c + m * y by cong_elim, h
+  apply cong_intro(m, a, b, x, y)
+  by e
+
+theorem cong_dvd_diff: ∀ m a k, a + k ≡ a [m] → m ∣ k
+  say If moving by k changes nothing, k is made of full turns.
+  fix m a k
+  assume h
+  apply dvd_of_cong_zero
+  apply cong_add_cancel(m, k, 0, a)
+  have e1: k + a = a + k by ring
+  have e2: 0 + a = a by ring
+  rewrite e1, e2
+  by h
+
+theorem cong_mod: ∀ m a, 0 < m → a % m ≡ a [m]
+  say The remainder is what the clock shows.
+  fix m a
+  assume hm
+  get q with h: a = m * q + a % m by mod_spec(a, m)
+  apply cong_intro(m, a % m, a, q, 0)
+  by h
+
+theorem cong_small: ∀ m a b, a < m → b < m → a ≡ b [m] → a = b
+  say Two hours on the same clock that agree are the same hour.
+  fix m a b
+  assume ha hb h
+  get x y with e: a + m * x = b + m * y by cong_elim, h
+  by division_unique(m, x, a, y, b), e
+
+theorem cong_iff_mod: ∀ m a b, 0 < m → (a ≡ b [m] ↔ a % m = b % m)
+  say Same time, same remainder.
+  fix m a b
+  assume hm
+  have ha: a % m ≡ a [m] by cong_mod
+  have hb: b % m ≡ b [m] by cong_mod
+  split
+    case
+      assume h
+      apply cong_small(m)
+        case by mod_lt
+        case by mod_lt
+        case
+          calc
+            a % m ≡ a [m] by ha
+            _ ≡ b [m] by h
+            _ ≡ b % m [m] by cong_sym, hb
+    case
+      assume h
+      calc
+        a ≡ a % m [m] by cong_sym, ha
+        _ = b % m by h
+        _ ≡ b [m] by hb
+
+theorem cong_mul_cancel: ∀ m c a b, coprime m c → c * a ≡ c * b [m] → a ≡ b [m]
+  say A factor that shares nothing with the clock can be cancelled.
+  fix m c a b
+  assume hc h
+  either hm: m = 0 or hm: 0 < m by le_or_lt(m, 0)
+    case
+      have c1: c = 1
+        have z: c ∣ m
+          rewrite hm
+          by dvd_zero
+        unfold coprime at hc
+        by hc, dvd_refl
+      rewrite c1, one_mul, one_mul at h
+      by h
+    case
+      get x y with e: m * x = c * y + 1 by bezout_coprime
+      have t: ∀ k, c * y * k + k ≡ 0 [m]
+        fix k
+        apply cong_zero_of_dvd
+        apply dvd_intro(m, c * y * k + k, x * k)
+        calc
+          c * y * k + k = (c * y + 1) * k by ring
+          _ = m * x * k by rw ← e
+          _ = m * (x * k) by ring
+      have g: c * y * a ≡ c * y * b [m]
+        have g1: y * (c * a) ≡ y * (c * b) [m] by cong_mul, cong_refl, h
+        by g1
+      apply cong_add_cancel(m, a, b, c * y * a)
+      calc
+        a + c * y * a = c * y * a + a by ring
+        _ ≡ 0 [m] by t
+        _ ≡ c * y * b + b [m] by cong_sym, t
+        _ = b + c * y * b by ring
+        _ ≡ b + c * y * a [m] by cong_add, cong_refl, cong_sym, g
+
+theorem chinese_remainder: ∀ m n a b, 0 < m → coprime m n → ∃ x, x ≡ a [m] ∧ x ≡ b [n]
+  say Two clocks with nothing in common can show any two times at once. (Sun Zi asked this about counting soldiers, around the year 400.)
+  fix m n a b
+  assume hm h
+  get x y with e: m * x = n * y + 1 by bezout_coprime
+  get m' with hm': m = m' + 1 by zero_or_succ(m)
+  have key: n * y * m' + m' = m * x * m'
+    rewrite e
+    by ring
+  use b * (m * x) + a * (n * y * m')
+  split
+    case
+      apply cong_intro(m, b * (m * x) + a * (n * y * m'), a, a, b * x + a * x * m')
+      calc
+        b * (m * x) + a * (n * y * m') + m * a = b * (m * x) + a * (n * y * m') + (m' + 1) * a by rw hm'
+        _ = b * (m * x) + a * (n * y * m' + m') + a by ring
+        _ = b * (m * x) + a * (m * x * m') + a by rw key
+        _ = a + m * (b * x + a * x * m') by ring
+    case
+      apply cong_intro(n, b * (m * x) + a * (n * y * m'), b, 0, b * y + a * y * m')
+      rewrite e
+      by ring
+
+theorem no_square_is_two_mod_three: ∀ a, ¬(a * a ≡ 2 [3])
+  say A square never leaves remainder two when divided by three.
+  fix a
+  assume h
+  get q r with e: a = 3 * q + r and hr: r < 3 by division(a, 3)
+  have c: r * r ≡ 2 [3]
+    calc
+      r * r ≡ r * r + 3 * (3 * q * q + 2 * q * r) [3] by cong_sym, cong_wind
+      _ = (3 * q + r) * (3 * q + r) by ring
+      _ = a * a by rw e
+      _ ≡ 2 [3] by h
+  either z: r = 0 or z: r = 1 or z: r = 2 by trichotomy(r, 1), hr
+    case
+      rewrite z at c
+      by cong_small(3, 0, 2)
+    case
+      rewrite z at c
+      by cong_small(3, 1, 2)
+    case
+      rewrite z at c
+      have c2: 1 ≡ 2 [3]
+        calc
+          1 ≡ 1 + 3 * 1 [3] by cong_sym, cong_wind
+          _ = 2 * 2 by ring
+          _ ≡ 2 [3] by c
+      by cong_small(3, 1, 2)

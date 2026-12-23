@@ -1,0 +1,447 @@
+# Two better ladders
+
+theorem strong_induction: ∀ P : N → Prop, (∀ n, (∀ m, m < n → P m) → P n) → ∀ n, P n
+  say If each number inherits a property from everything below it, every number has it.
+  fix P
+  assume h
+  have all: ∀ n, ∀ m, m < n → P m
+    fix n
+    induct n
+      base
+        fix m
+        assume hm
+        by arith
+      step ih
+        fix m
+        assume hm
+        apply h
+        fix j
+        assume hj
+        by ih(j)
+  fix n
+  exact all(n + 1, n)
+
+theorem least: ∀ P : N → Prop, (∃ n, P n) → ∃ n, P n ∧ ∀ m, m < n → ¬P m
+  say If anything has a property, something is the first to have it. Most proofs below that say "take the smallest" are standing on this stone.
+  fix P
+  assume h
+  contra none
+  have no: ∀ n, ¬P n
+    fix n
+    strong n ih
+    assume hn
+    have e: ∃ n, P n ∧ ∀ m, m < n → ¬P m
+      use n
+      by hn, ih
+    by none, e
+  get n with hn: P n by h
+  by no(n), hn
+
+# Powers
+
+define ^ (a b : N) := rec 1 (λ k r, r * a) b
+  say Start at one, multiply by a, b times.
+
+theorem pow_zero: ∀ a, a ^ 0 = 1
+  say Multiplying by a no times leaves one.
+  fix a
+  unfold ^
+  exact rec_zero(1, (λ k r, r * a))
+
+theorem pow_succ: ∀ a n, a ^ (n + 1) = a ^ n * a
+  say One more factor.
+  fix a n
+  rewrite ← succ_eq(n)
+  unfold ^
+  exact rec_succ(1, (λ k r, r * a), n)
+
+theorem pow_one: ∀ a, a ^ 1 = a
+  say One factor of a is a.
+  fix a
+  have h: a ^ (0 + 1) = a ^ 0 * a by pow_succ
+  rewrite zero_add, pow_zero, one_mul at h
+  by h
+
+theorem pow_add: ∀ a m n, a ^ (m + n) = a ^ m * a ^ n
+  say Multiplying powers adds their exponents.
+  fix a m n
+  induct n
+    base
+      rewrite add_zero, pow_zero, mul_one
+    step ih
+      rewrite add_one, pow_succ, ih, pow_succ, mul_assoc
+
+theorem mul_pow: ∀ a b n, (a * b) ^ n = a ^ n * b ^ n
+  say The power of a product is the product of the powers.
+  fix a b n
+  induct n
+    base
+      rewrite pow_zero, pow_zero, pow_zero
+      by ring
+    step ih
+      rewrite pow_succ, ih
+      by ring
+
+theorem pow_mul: ∀ a m n, a ^ (m * n) = (a ^ m) ^ n
+  say A power of a power multiplies the exponents.
+  fix a m n
+  induct n
+    base
+      rewrite mul_zero, pow_zero, pow_zero
+    step ih
+      rewrite mul_one_more, pow_add(a, m * n, m), ih, pow_succ(a ^ m, n)
+
+theorem one_pow: ∀ n, 1 ^ n = 1
+  say Ones all the way.
+  fix n
+  induct n
+    base by pow_zero
+    step ih
+      rewrite pow_succ, ih, mul_one
+
+theorem mul_pos: ∀ a b, 0 < a → 0 < b → 0 < a * b
+  say A product of positive numbers is positive.
+  fix a b
+  assume ha hb
+  either z: a = 0 or z: ∃ m, a = m + 1 by zero_or_succ
+    case by z
+    case
+      get m with hm: a = m + 1 by z
+      rewrite hm
+      by hb
+
+theorem pow_pos: ∀ a n, 0 < a → 0 < a ^ n
+  say Powers of a positive number are positive.
+  fix a n
+  assume ha
+  induct n
+    base
+      rewrite pow_zero
+      by arith
+    step ih
+      rewrite pow_succ
+      by mul_pos
+
+theorem mul_le_mul: ∀ a b c d, a ≤ b → c ≤ d → a * c ≤ b * d
+  say Inequalities between factors carry over to products.
+  fix a b c d
+  assume h g
+  have h1: c * a ≤ c * b by mul_le_left
+  have h2: b * c ≤ b * d by mul_le_left
+  by h1, h2
+
+theorem mul_eq_zero: ∀ a b, a * b = 0 → a = 0 ∨ b = 0
+  say A product is zero only if a factor is.
+  fix a b
+  assume h
+  either ha: a = 0 or ha: 0 < a by le_or_lt(a, 0)
+    case by ha
+    case
+      either hb: b = 0 or hb: 0 < b by le_or_lt(b, 0)
+        case by hb
+        case by mul_pos(a, b, ha, hb)
+
+theorem mul_cancel: ∀ a b c, 0 < a → a * b = a * c → b = c
+  say A common factor can be cancelled, as long as it is not zero.
+  fix a b c
+  assume ha h
+  either g: b ≤ c or g: c < b by le_or_lt
+    case
+      get k with hk: b + k = c by le_witness, g
+      subst hk
+      have z: a * k = 0 by h
+      by mul_eq_zero(a, k, z)
+    case
+      get k with hk: c + k = b by le_witness, g
+      subst hk
+      have z: a * k = 0 by h
+      by mul_eq_zero(a, k, z)
+
+theorem mul_lt_mul: ∀ a b c, 0 < a → b < c → a * b < a * c
+  say Scaling up keeps a strict inequality strict.
+  fix a b c
+  assume ha h
+  have g: a * (b + 1) ≤ a * c by mul_le_left
+  by g
+
+theorem mul_lt_cancel: ∀ a b c, a * b < a * c → b < c
+  say And scaling back down does too.
+  fix a b c
+  assume h
+  contra g
+  have g2: a * c ≤ a * b by mul_le_left
+  by g2
+
+theorem lt_two_pow: ∀ n, n < 2 ^ n
+  say Doubling always outruns counting.
+  fix n
+  induct n
+    base by arith
+    step ih
+      by ih
+
+# Division
+
+theorem division: ∀ a b, 0 < b → ∃ q r, a = b * q + r ∧ r < b
+  say Share a things among b people: everyone gets q, and fewer than b are left over.
+  fix a b
+  assume hb
+  induct a
+    base
+      use 0, 0
+      by hb
+    step ih
+      get q r with h1: a = b * q + r and h2: r < b by ih
+      either g: r + 1 < b or g: r + 1 = b by le_or_lt(b, r + 1)
+        case
+          use q, r + 1
+          by h1, g
+        case
+          use q + 1, 0
+          by h1, g
+
+theorem division_unique: ∀ b q r q' r', r < b → r' < b → b * q + r = b * q' + r' → q = q' ∧ r = r'
+  say There is only one fair way to do it.
+  fix b q r q' r'
+  assume h1 h2 h
+  have e: q = q'
+    either g: q < q' or g: q' < q or g: q = q' by trichotomy
+      case
+        have g2: b * (q + 1) ≤ b * q' by mul_le_left
+        by g2
+      case
+        have g2: b * (q' + 1) ≤ b * q by mul_le_left
+        by g2
+      case by g
+  subst e
+  by h
+
+define / (a b : N) := pick (λ q, ∃ r, a = b * q + r ∧ r < b)
+  say How many each person gets.
+
+define % (a b : N) := pick (λ r, ∃ q, a = b * q + r ∧ r < b)
+  say How many are left over.
+
+theorem mod_spec: ∀ a b, 0 < b → ∃ q, a = b * q + a % b ∧ a % b < b
+  say The remainder is a remainder.
+  fix a b
+  assume hb
+  unfold %
+  get q r with h1: a = b * q + r and h2: r < b by division
+  have e: ∃ q, a = b * q + r ∧ r < b
+    use q
+    by h1, h2
+  exact pick_spec((λ r, ∃ q, a = b * q + r ∧ r < b), r, e)
+
+theorem mod_lt: ∀ a b, 0 < b → a % b < b
+  say There is never enough left over for another round.
+  fix a b
+  assume hb
+  by mod_spec(a, b)
+
+theorem mod_unique: ∀ a b q r, a = b * q + r → r < b → a % b = r
+  say If it looks like the remainder, it is the remainder.
+  fix a b q r
+  assume h1 h2
+  get q' with g1: a = b * q' + a % b and g2: a % b < b by mod_spec(a, b)
+  by division_unique(b, q, r, q', a % b)
+
+theorem div_spec: ∀ a b, 0 < b → a = b * (a / b) + a % b
+  say Quotient times divisor plus remainder gives back what you started with.
+  fix a b
+  assume hb
+  have h: ∃ r, a = b * (a / b) + r ∧ r < b
+    unfold /
+    get q r with h1: a = b * q + r and h2: r < b by division
+    have e: ∃ r, a = b * q + r ∧ r < b
+      use r
+      by h1, h2
+    exact pick_spec((λ q, ∃ r, a = b * q + r ∧ r < b), q, e)
+  get r with h1: a = b * (a / b) + r and h2: r < b by h
+  have e: a % b = r by mod_unique(a, b, a / b, r)
+  by h1, e
+
+theorem even_or_odd: ∀ n, (∃ k, n = 2 * k) ∨ (∃ k, n = 2 * k + 1)
+  say Every number is even or odd.
+  fix n
+  get q r with h1: n = 2 * q + r and h2: r < 2 by division(n, 2)
+  either z: r = 0 or z: r = 1 by le_or_lt(r, 0)
+    case
+      left
+      use q
+      by h1, z
+    case
+      right
+      use q
+      by h1, z
+
+theorem not_even_and_odd: ∀ j k, 2 * j ≠ 2 * k + 1
+  say And never both.
+  fix j k
+  assume h
+  by division_unique(2, j, 0, k, 1)
+
+# Dividing exactly
+
+define ∣ (a b : N) := ∃ k, b = a * k
+  say a divides b: b is some number of copies of a.
+
+theorem dvd_intro: ∀ a b k, b = a * k → a ∣ b
+  say Showing the quotient shows the divisibility.
+  fix a b k
+  assume h
+  unfold ∣
+  use k
+  by h
+
+theorem dvd_elim: ∀ a b, a ∣ b → ∃ k, b = a * k
+  say And the other way: divisibility hands you a quotient.
+  fix a b
+  unfold ∣
+  by true
+
+theorem dvd_refl: ∀ a, a ∣ a
+  say Everything divides itself.
+  fix a
+  apply dvd_intro(a, a, 1)
+  by ring
+
+theorem one_dvd: ∀ a, 1 ∣ a
+  say One divides everything.
+  fix a
+  apply dvd_intro(1, a, a)
+  by ring
+
+theorem dvd_zero: ∀ a, a ∣ 0
+  say Everything divides zero.
+  fix a
+  apply dvd_intro(a, 0, 0)
+  by ring
+
+theorem dvd_mul: ∀ a b, a ∣ a * b
+  say A factor divides the product.
+  fix a b
+  apply dvd_intro(a, a * b, b)
+  by ring
+
+theorem dvd_trans: ∀ a b c, a ∣ b → b ∣ c → a ∣ c
+  say A divisor of a divisor is a divisor.
+  fix a b c
+  assume h g
+  get k with hk: b = a * k by dvd_elim, h
+  get m with hm: c = b * m by dvd_elim, g
+  apply dvd_intro(a, c, k * m)
+  rewrite hm, hk
+  by ring
+
+theorem dvd_mul_right: ∀ a b c, a ∣ b → a ∣ b * c
+  say What divides a number divides its multiples.
+  fix a b c
+  assume h
+  exact dvd_trans(a, b, b * c, h, dvd_mul(b, c))
+
+theorem dvd_mul_left: ∀ a b c, a ∣ b → a ∣ c * b
+  say The same, written the other way round.
+  fix a b c
+  assume h
+  rewrite mul_comm(c, b)
+  by dvd_mul_right
+
+theorem dvd_add: ∀ a b c, a ∣ b → a ∣ c → a ∣ b + c
+  say What divides two numbers divides their sum.
+  fix a b c
+  assume h g
+  get k with hk: b = a * k by dvd_elim, h
+  get m with hm: c = a * m by dvd_elim, g
+  apply dvd_intro(a, b + c, k + m)
+  rewrite hk, hm
+  by ring
+
+theorem dvd_of_add: ∀ a b c, a ∣ b + c → a ∣ b → a ∣ c
+  say What divides a sum and one part divides the other part. This little stone holds up the infinity of the primes.
+  fix a b c
+  assume h g
+  get k with hk: b + c = a * k by dvd_elim, h
+  get m with hm: b = a * m by dvd_elim, g
+  either z: k ≤ m or z: m < k by le_or_lt
+    case
+      have e: a * k ≤ a * m by mul_le_left
+      have e2: c = 0 by e
+      rewrite e2
+      by dvd_zero
+    case
+      get j with hj: m + j = k by le_witness, z
+      apply dvd_intro(a, c, j)
+      rewrite ← hj, hm at hk
+      by hk
+
+theorem dvd_le: ∀ a b, a ∣ b → 0 < b → a ≤ b
+  say A divisor of a positive number is no bigger than it.
+  fix a b
+  assume h hb
+  get k with hk: b = a * k by dvd_elim, h
+  either z: k = 0 or z: ∃ m, k = m + 1 by zero_or_succ
+    case
+      rewrite z at hk
+      by hk
+    case
+      get m with hm: k = m + 1 by z
+      rewrite hm at hk
+      by hk
+
+theorem dvd_antisymm: ∀ a b, a ∣ b → b ∣ a → a = b
+  say Two numbers that divide each other are the same.
+  fix a b
+  assume h g
+  either ha: a = 0 or ha: 0 < a by le_or_lt(a, 0)
+    case
+      get k with hk: b = a * k by dvd_elim, h
+      rewrite ha at hk
+      by hk, ha
+    case
+      either hb: b = 0 or hb: 0 < b by le_or_lt(b, 0)
+        case
+          get k with hk: a = b * k by dvd_elim, g
+          rewrite hb at hk
+          by hk, hb
+        case
+          have h1: a ≤ b by dvd_le
+          have h2: b ≤ a by dvd_le
+          by h1, h2
+
+theorem dvd_one: ∀ a, a ∣ 1 → a = 1
+  say Only one divides one.
+  fix a
+  assume h
+  by dvd_antisymm, one_dvd
+
+theorem not_dvd_one_more: ∀ a b, a ∣ b → a ∣ b + 1 → a = 1
+  say Neighbours share no divisor but one.
+  fix a b
+  assume h g
+  by dvd_one, dvd_of_add(a, b, 1)
+
+theorem dvd_iff_mod: ∀ a b, 0 < a → (a ∣ b ↔ b % a = 0)
+  say Dividing exactly means nothing left over.
+  fix a b
+  assume ha
+  split
+    case
+      assume h
+      get k with hk: b = a * k by dvd_elim, h
+      by mod_unique(b, a, k, 0)
+    case
+      assume h
+      get q with hq: b = a * q + b % a by mod_spec(b, a)
+      apply dvd_intro(a, b, q)
+      by hq, h
+
+theorem dvd_cancel: ∀ a b c, 0 < a → a * b ∣ a * c → b ∣ c
+  say A common factor can be struck out of a divisibility.
+  fix a b c
+  assume ha h
+  get k with hk: a * c = a * b * k by dvd_elim, h
+  apply dvd_intro(b, c, k)
+  apply mul_cancel(a)
+    case by ha
+    case by hk

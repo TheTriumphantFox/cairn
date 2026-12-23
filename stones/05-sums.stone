@@ -1,0 +1,261 @@
+# Adding things up
+
+define sum (f : N → N) (n : N) := rec 0 (λ k r, r + f k) n
+  say ∑ i < n, f i: the total f 0 + f 1 + ... for the first n of them.
+
+define prod (f : N → N) (n : N) := rec 1 (λ k r, r * f k) n
+  say ∏ i < n, f i: the same with multiplication.
+
+theorem sum_zero: ∀ f : N → N, sum f 0 = 0
+  say Adding up no numbers gives zero.
+  fix f
+  unfold sum
+  exact rec_zero(0, (λ k r, r + f k))
+
+theorem sum_succ: ∀ f : N → N, ∀ n, sum f (n + 1) = sum f n + f n
+  say One more term.
+  fix f n
+  rewrite ← succ_eq(n)
+  unfold sum
+  exact rec_succ(0, (λ k r, r + f k), n)
+
+theorem prod_zero: ∀ f : N → N, prod f 0 = 1
+  say Multiplying no numbers gives one.
+  fix f
+  unfold prod
+  exact rec_zero(1, (λ k r, r * f k))
+
+theorem prod_succ: ∀ f : N → N, ∀ n, prod f (n + 1) = prod f n * f n
+  say One more factor.
+  fix f n
+  rewrite ← succ_eq(n)
+  unfold prod
+  exact rec_succ(1, (λ k r, r * f k), n)
+
+theorem sum_congr: ∀ f g : N → N, ∀ n, (∀ i < n, f i = g i) → sum f n = sum g n
+  say Equal terms, equal totals.
+  fix f g n
+  induct n
+    base
+      assume h
+      rewrite sum_zero, sum_zero
+    step ih
+      assume h
+      rewrite sum_succ, sum_succ
+      have a: sum f n = sum g n
+        apply ih
+        fix i
+        assume hi
+        by h(i)
+      have b: f n = g n by h
+      by a, b
+
+theorem sum_add: ∀ f g : N → N, ∀ n, ∑ i < n, (f i + g i) = ∑ i < n, f i + ∑ i < n, g i
+  say Two columns can be added separately.
+  fix f g n
+  induct n
+    base
+      rewrite sum_zero, sum_zero, sum_zero
+      by ring
+    step ih
+      rewrite sum_succ, sum_succ, sum_succ
+      by ih
+
+theorem sum_mul: ∀ c, ∀ f : N → N, ∀ n, ∑ i < n, (c * f i) = c * ∑ i < n, f i
+  say A common factor can be taken out of a sum.
+  fix c f n
+  induct n
+    base
+      rewrite sum_zero, sum_zero
+      by ring
+    step ih
+      rewrite sum_succ, sum_succ, ih
+      by ring
+
+theorem sum_const: ∀ c n, ∑ i < n, c = n * c
+  say Adding the same thing n times is multiplying.
+  fix c n
+  induct n
+    base
+      rewrite sum_zero
+      by ring
+    step ih
+      rewrite sum_succ, ih
+      by ring
+
+theorem sum_le: ∀ f g : N → N, ∀ n, (∀ i < n, f i ≤ g i) → sum f n ≤ sum g n
+  say If every term is at most its partner, so is the total.
+  fix f g n
+  induct n
+    base
+      assume h
+      rewrite sum_zero, sum_zero
+      by arith
+    step ih
+      assume h
+      rewrite sum_succ, sum_succ
+      have a: sum f n ≤ sum g n
+        apply ih
+        fix i
+        assume hi
+        by h(i)
+      have b: f n ≤ g n by h
+      by a, b
+
+theorem sum_append: ∀ f : N → N, ∀ m n, sum f (m + n) = sum f m + ∑ i < n, f (m + i)
+  say A long sum can be cut in two.
+  fix f m n
+  induct n
+    base
+      rewrite sum_zero, add_zero, add_zero
+    step ih
+      rewrite sum_succ, add_one, sum_succ, ih
+      by ring
+
+theorem sum_first: ∀ f : N → N, ∀ n, sum f (n + 1) = f 0 + ∑ i < n, f (i + 1)
+  say Or have its first term taken off.
+  fix f n
+  induct n
+    base
+      rewrite sum_succ, sum_zero, sum_zero
+      by ring
+    step ih
+      rewrite sum_succ, ih, sum_succ
+      by ring
+
+theorem sum_swap: ∀ f : N → N → N, ∀ m n, ∑ i < m, (∑ j < n, f i j) = ∑ j < n, (∑ i < m, f i j)
+  say A table adds up to the same total by rows or by columns. Every bookkeeper relies on this one.
+  fix f m n
+  induct m
+    base
+      rewrite sum_zero
+      have h: ∑ j < n, (∑ i < 0, f i j) = ∑ j < n, 0
+        apply sum_congr
+        fix j
+        assume hj
+        exact sum_zero((λ i, f i j))
+      rewrite h, sum_const, mul_zero
+    step ih
+      rewrite sum_succ, ih
+      have h: ∑ j < n, (∑ i < (m + 1), f i j) = ∑ j < n, (∑ i < m, f i j + f m j)
+        apply sum_congr
+        fix j
+        assume hj
+        exact sum_succ((λ i, f i j), m)
+      rewrite h, sum_add
+
+# Patterns
+
+theorem gauss: ∀ n, 2 * ∑ i < (n + 1), i = n * (n + 1)
+  say 1 + 2 + ... + n is half of n(n + 1). The story goes that Gauss, aged about eight, used this to finish his punishment before the teacher sat down.
+  fix n
+  induct n
+    base
+      rewrite sum_succ, sum_zero
+      by ring
+    step ih
+      rewrite sum_succ
+      by ih
+
+theorem sum_of_odds: ∀ n, ∑ i < n, (2 * i + 1) = n * n
+  say The first n odd numbers add up to n squared: each odd number is an L-shaped border that grows a square by one.
+  fix n
+  induct n
+    base
+      rewrite sum_zero
+      by ring
+    step ih
+      rewrite sum_succ, ih
+      by ring
+
+theorem sum_of_squares: ∀ n, 6 * ∑ i < (n + 1), i ^ 2 = n * (n + 1) * (2 * n + 1)
+  say Cannonballs stacked in a square pyramid. Archimedes knew this one.
+  fix n
+  induct n
+    base
+      rewrite sum_succ, sum_zero
+      by ring
+    step ih
+      rewrite sum_succ
+      by ih
+
+theorem nicomachus: ∀ n, ∑ i < (n + 1), i ^ 3 = (∑ i < (n + 1), i) ^ 2
+  say 1³ + 2³ + ... + n³ = (1 + 2 + ... + n)². The cubes add up to the square of the sum. Known to Nicomachus around the year 100.
+  fix n
+  induct n
+    base
+      rewrite sum_succ, sum_succ, sum_zero, sum_zero
+      by ring
+    step ih
+      have g: 2 * ∑ i < (n + 1), i = n * (n + 1) by gauss
+      rewrite sum_succ, ih, sum_succ((λ i, i), n + 1)
+      calc
+        (∑ i < (n + 1), i) ^ 2 + (n + 1) ^ 3 = (∑ i < (n + 1), i) ^ 2 + (n * (n + 1)) * (n + 1) + (n + 1) ^ 2 by ring
+        _ = (∑ i < (n + 1), i) ^ 2 + (2 * ∑ i < (n + 1), i) * (n + 1) + (n + 1) ^ 2 by rw ← g
+        _ = (∑ i < (n + 1), i + (n + 1)) ^ 2 by ring
+
+theorem geometric: ∀ a n, a * ∑ i < n, (a + 1) ^ i + 1 = (a + 1) ^ n
+  say A geometric series, with nothing divided. For a = 1 it says 1 + 2 + 4 + ... stops one short of the next power of two.
+  fix a n
+  induct n
+    base
+      rewrite sum_zero
+      by ring
+    step ih
+      rewrite sum_succ, pow_succ, ← ih
+      by ih
+
+theorem wheat_and_chessboard: ∑ i < 64, 2 ^ i + 1 = 2 ^ 64
+  say One grain on the first square, two on the second, doubling to the last: the inventor of chess asked for one grain less than 2⁶⁴.
+  have h: 1 * ∑ i < 64, (1 + 1) ^ i + 1 = (1 + 1) ^ 64 by geometric
+  have two: 1 + 1 = 2 by ring
+  rewrite one_mul, two at h
+  by h
+
+theorem triangular_square: ∀ n, 8 * ∑ i < (n + 1), i + 1 = (2 * n + 1) ^ 2
+  say Eight equal triangles and one extra dot make a square.
+  fix n
+  have g: 2 * ∑ i < (n + 1), i = n * (n + 1) by gauss
+  by g
+
+theorem four_products: ∀ u v, 4 * u * v ≤ (u + v) ^ 2
+  say The arithmetic and geometric means, squared and cleared of fractions: a square always beats a rectangle of the same outline.
+  fix u v
+  either h: u ≤ v or h: v < u by le_or_lt
+    case
+      get k with hk: u + k = v by le_witness, h
+      subst hk
+      by arith
+    case
+      get k with hk: v + k = u by le_witness, h
+      subst hk
+      by arith
+
+theorem square_le_cancel: ∀ a b, a ^ 2 ≤ b ^ 2 → a ≤ b
+  say A smaller square has a smaller side.
+  fix a b
+  assume h
+  contra g
+  have g1: (b + 1) * (b + 1) ≤ a * a by mul_le_mul
+  by g1, h
+
+theorem cauchy_step: ∀ s x y a b, s ^ 2 ≤ a * b → 2 * s * x * y ≤ a * y ^ 2 + b * x ^ 2
+  say The step that makes the next stone work.
+  fix s x y a b
+  assume h
+  apply square_le_cancel
+  have h1: 4 * (a * y ^ 2) * (b * x ^ 2) ≤ (a * y ^ 2 + b * x ^ 2) ^ 2 by four_products
+  have h2: 4 * x ^ 2 * y ^ 2 * s ^ 2 ≤ 4 * x ^ 2 * y ^ 2 * (a * b) by mul_le_left
+  by h1, h2
+
+theorem cauchy_schwarz: ∀ a b : N → N, ∀ n, (∑ i < n, (a i * b i)) ^ 2 ≤ (∑ i < n, a i ^ 2) * (∑ i < n, b i ^ 2)
+  say One of the most used inequalities in mathematics, here for whole numbers.
+  why Add one term at a time. The step needs 2·S·x·y ≤ A·y² + B·x² where S² ≤ A·B, which is a square in disguise.
+  fix a b n
+  induct n
+    base
+      rewrite sum_zero, sum_zero, sum_zero
+      by arith
+    step ih
+      rewrite sum_succ, sum_succ, sum_succ
+      by cauchy_step((∑ i < n, (a i * b i)), a n, b n, (∑ i < n, a i ^ 2), (∑ i < n, b i ^ 2)), ih

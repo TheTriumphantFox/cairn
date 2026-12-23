@@ -1,0 +1,347 @@
+# Counting
+
+define ite (p : Prop) (a b : N) := pick (λ v, (p → v = a) ∧ (¬p → v = b))
+  say if p then a else b.
+
+theorem if_true: ∀ p : Prop, ∀ a b, p → (if p then a else b) = a
+  say When the condition holds, take the first.
+  fix p a b
+  assume h
+  unfold ite
+  have g: (p → a = a) ∧ (¬p → a = b) by h
+  have s: (p → pick (λ v, (p → v = a) ∧ (¬p → v = b)) = a) ∧ (¬p → pick (λ v, (p → v = a) ∧ (¬p → v = b)) = b)
+    exact pick_spec((λ v, (p → v = a) ∧ (¬p → v = b)), a, g)
+  get s1: p → pick (λ v, (p → v = a) ∧ (¬p → v = b)) = a by s
+  exact s1(h)
+
+theorem if_false: ∀ p : Prop, ∀ a b, ¬p → (if p then a else b) = b
+  say When it fails, take the second.
+  fix p a b
+  assume h
+  unfold ite
+  have g: (p → b = a) ∧ (¬p → b = b) by h
+  have s: (p → pick (λ v, (p → v = a) ∧ (¬p → v = b)) = a) ∧ (¬p → pick (λ v, (p → v = a) ∧ (¬p → v = b)) = b)
+    exact pick_spec((λ v, (p → v = a) ∧ (¬p → v = b)), b, g)
+  get s1: ¬p → pick (λ v, (p → v = a) ∧ (¬p → v = b)) = b by s
+  exact s1(h)
+
+theorem if_cases: ∀ p : Prop, ∀ a b, (p ∧ (if p then a else b) = a) ∨ (¬p ∧ (if p then a else b) = b)
+  say It is always one of the two.
+  fix p a b
+  either h: p or h: ¬p by excluded_middle
+    case
+      left
+      by h, if_true
+    case
+      right
+      by h, if_false
+
+define count (P : N → Prop) (n : N) := ∑ i < n, (if P i then 1 else 0)
+  say #{i < n | P i}: how many numbers below n have the property P. One mark on the tally for each.
+
+theorem count_zero: ∀ P : N → Prop, count P 0 = 0
+  say Nobody below zero.
+  fix P
+  unfold count
+  by sum_zero
+
+theorem count_yes: ∀ P : N → Prop, ∀ n, P n → count P (n + 1) = count P n + 1
+  say One more, if n has the property.
+  fix P n
+  assume h
+  unfold count
+  rewrite sum_succ, if_true(P n, 1, 0)
+
+theorem count_no: ∀ P : N → Prop, ∀ n, ¬P n → count P (n + 1) = count P n
+  say No change, if it does not.
+  fix P n
+  assume h
+  unfold count
+  rewrite sum_succ, if_false(P n, 1, 0), add_zero
+
+theorem count_congr: ∀ P Q : N → Prop, ∀ n, (∀ i < n, P i ↔ Q i) → count P n = count Q n
+  say Two descriptions of the same things count the same.
+  fix P Q n
+  induct n
+    base
+      assume h
+      rewrite count_zero, count_zero
+    step ih
+      assume h
+      have a: count P n = count Q n
+        apply ih
+        fix i
+        assume hi
+        by h(i)
+      have b: P n ↔ Q n by h
+      either g: P n or g: ¬P n by excluded_middle
+        case
+          have g2: Q n by b, g
+          rewrite count_yes, count_yes, a
+        case
+          have g2: ¬Q n by b, g
+          rewrite count_no, count_no, a
+
+theorem count_none: ∀ P : N → Prop, ∀ n, (∀ i < n, ¬P i) → count P n = 0
+  say If nobody qualifies, the count is zero.
+  fix P n
+  induct n
+    base by count_zero
+    step ih
+      assume h
+      have a: count P n = 0
+        apply ih
+        fix i
+        assume hi
+        by h(i)
+      have b: ¬P n by h
+      rewrite count_no, a
+
+theorem count_all: ∀ P : N → Prop, ∀ n, (∀ i < n, P i) → count P n = n
+  say If everybody qualifies, it is all of them.
+  fix P n
+  induct n
+    base by count_zero
+    step ih
+      assume h
+      have a: count P n = n
+        apply ih
+        fix i
+        assume hi
+        by h(i)
+      have b: P n by h
+      rewrite count_yes, a
+
+theorem count_some: ∀ P : N → Prop, ∀ n, count P n ≠ 0 → ∃ i, i < n ∧ P i
+  say If the count is not zero, somebody qualifies.
+  fix P n
+  assume h
+  contra g
+  apply h
+  apply count_none
+  fix i
+  assume hi p
+  apply g
+  use i
+  by hi, p
+
+theorem count_le: ∀ P : N → Prop, ∀ n, count P n ≤ n
+  say There cannot be more of them than there are of everyone.
+  fix P n
+  induct n
+    base
+      rewrite count_zero
+      by arith
+    step ih
+      either g: P n or g: ¬P n by excluded_middle
+        case
+          rewrite count_yes
+          by ih
+        case
+          rewrite count_no
+          by ih
+
+theorem count_remove: ∀ P : N → Prop, ∀ n a, a < n → P a → count P n = count (λ i, P i ∧ i ≠ a) n + 1
+  say Send one away, and there is one fewer.
+  fix P n a
+  induct n
+    base
+      assume h
+      by arith
+    step ih
+      assume h pa
+      either g: a = n or g: a < n by le_or_lt(n, a), h
+        case
+          rewrite g at pa
+          rewrite g
+          have no: ¬(P n ∧ n ≠ n) by true
+          have gone: count (λ i, P i ∧ i ≠ n) (n + 1) = count (λ i, P i ∧ i ≠ n) n
+            exact count_no((λ i, P i ∧ i ≠ n), n, no)
+          rewrite count_yes, gone
+          have e: count P n = count (λ i, P i ∧ i ≠ n) n
+            apply count_congr
+            fix i
+            assume hi
+            by hi
+          by e
+        case
+          have e: count P n = count (λ i, P i ∧ i ≠ a) n + 1 by ih
+          either p: P n or p: ¬P n by excluded_middle
+            case
+              have q: P n ∧ n ≠ a by p, g
+              rewrite count_yes, count_yes((λ i, P i ∧ i ≠ a), n), e
+            case
+              have q: ¬(P n ∧ n ≠ a) by p
+              rewrite count_no, count_no((λ i, P i ∧ i ≠ a), n), e
+
+# Pigeons
+
+theorem pigeonhole: ∀ n, ∀ f : N → N, (∀ i < (n + 1), f i < n) → ∃ i j, i < j ∧ j < n + 1 ∧ f i = f j
+  say Put n + 1 pigeons in n holes and two of them share.
+  why Look at the last pigeon. If it shares its hole, done. If not, move whoever sits in the last hole into the hole the last pigeon just left, and there are fewer pigeons and fewer holes.
+  fix n
+  induct n
+    base
+      fix f
+      assume h
+      by h(0)
+    step ih
+      fix f
+      assume h
+      either s: ∃ i, i < n + 1 ∧ f i = f (n + 1) or s: ¬∃ i, i < n + 1 ∧ f i = f (n + 1) by excluded_middle
+        case
+          get i with h1: i < n + 1 and h2: f i = f (n + 1) by s
+          use i, n + 1
+          by h1, h2
+        case
+          have ne: ∀ i, i < n + 1 → f i ≠ f (n + 1)
+            fix i
+            assume hi e
+            apply s
+            use i
+            by hi, e
+          have low: ∀ i < (n + 1), (if f i = n then f (n + 1) else f i) < n
+            fix i
+            assume hi
+            have a1: f i < n + 1 by h
+            have a2: f (n + 1) < n + 1 by h
+            have a3: f i ≠ f (n + 1) by only ne(i), hi
+            either c: f i = n ∧ (if f i = n then f (n + 1) else f i) = f (n + 1) or c: f i ≠ n ∧ (if f i = n then f (n + 1) else f i) = f i by if_cases
+              case by a1, a2, a3, c
+              case by a1, a2, a3, c
+          get i j with h1: i < j and h2: j < n + 1 and h3: (if f i = n then f (n + 1) else f i) = (if f j = n then f (n + 1) else f j) by ih((λ i, if f i = n then f (n + 1) else f i), low)
+          use i, j
+          have a3: f i ≠ f (n + 1) by only ne(i), h1, h2
+          have a4: f j ≠ f (n + 1) by only ne(j), h2
+          split
+            case by h1
+            case by h2
+            case
+              either c: f i = n ∧ (if f i = n then f (n + 1) else f i) = f (n + 1) or c: f i ≠ n ∧ (if f i = n then f (n + 1) else f i) = f i by if_cases
+                case
+                  either d: f j = n ∧ (if f j = n then f (n + 1) else f j) = f (n + 1) or d: f j ≠ n ∧ (if f j = n then f (n + 1) else f j) = f j by if_cases
+                    case by c, d
+                    case by c, d, a4, h3
+                case
+                  either d: f j = n ∧ (if f j = n then f (n + 1) else f j) = f (n + 1) or d: f j ≠ n ∧ (if f j = n then f (n + 1) else f j) = f j by if_cases
+                    case by c, d, a3, h3
+                    case by c, d, h3
+
+# Pairing off
+
+define pairing (R : N → N → Prop) (P : N → Prop) :=
+  (∀ i, P i → ∃ j, P j ∧ R i j) ∧ (∀ i j, R i j → R j i) ∧ (∀ i j k, P i → R i j → R i k → j = k)
+  say A dance: everyone in P has a partner in P, partners are mutual, and nobody has two. Dancing alone is allowed; then your partner is yourself.
+
+theorem pairing_even: ∀ n, ∀ R : N → N → Prop, ∀ c, ∀ P : N → Prop, count P n = c → (∀ i, P i → i < n) → pairing R P → (∀ i, P i → ¬R i i) → ∃ k, c = 2 * k
+  say If nobody dances alone, the number of dancers is even.
+  why Send one couple home. The rest still dance, and there are two fewer.
+  fix n R c
+  strong c ih
+  fix P
+  assume hc bound dance alone
+  either z: c = 0 or z: c ≠ 0 by excluded_middle
+    case
+      use 0
+      by z
+  have some: count P n ≠ 0 by hc, z
+  get a with an: a < n and pa: P a by count_some, some
+  unfold pairing at dance
+  get d1: ∀ i, P i → ∃ j, P j ∧ R i j and d2: ∀ i j, R i j → R j i and d3: ∀ i j k, P i → R i j → R i k → j = k by dance
+  get b with pb: P b and ab: R a b by d1, pa
+  have ne: b ≠ a
+    assume e
+    rewrite e at ab
+    by alone(a), pa, ab
+  have ba: R b a by d2, ab
+  have c1: count P n = count (λ i, P i ∧ i ≠ a) n + 1 by count_remove, an, pa
+  have bn: b < n by bound, pb
+  have pb2: P b ∧ b ≠ a by pb, ne
+  have c2: count (λ i, P i ∧ i ≠ a) n = count (λ i, (P i ∧ i ≠ a) ∧ i ≠ b) n + 1
+    exact count_remove((λ i, P i ∧ i ≠ a), n, b, bn, pb2)
+  have less: count (λ i, (P i ∧ i ≠ a) ∧ i ≠ b) n < c by c1, c2, hc
+  have b1: ∀ i, (P i ∧ i ≠ a) ∧ i ≠ b → i < n by bound
+  have b3: ∀ i, (P i ∧ i ≠ a) ∧ i ≠ b → ¬R i i by alone
+  have b2: pairing R (λ i, (P i ∧ i ≠ a) ∧ i ≠ b)
+    unfold pairing
+    split
+      case
+        fix i
+        assume hi
+        get j with pj: P j and ij: R i j by d1(i), hi
+        have ji: R j i by d2, ij
+        use j
+        split
+          case
+            split
+              case
+                split
+                  case by pj
+                  case
+                    assume e
+                    rewrite e at ji
+                    have e2: i = b by d3(a, i, b), pa, ji, ab
+                    by e2, hi
+              case
+                assume e
+                rewrite e at ji
+                have e2: i = a by d3(b, i, a), pb, ji, ba
+                by e2, hi
+          case by ij
+      case by d2
+      case
+        fix i j k
+        assume hi
+        by d3(i, j, k), hi
+  get k with hk: count (λ i, (P i ∧ i ≠ a) ∧ i ≠ b) n = 2 * k by ih(count (λ i, (P i ∧ i ≠ a) ∧ i ≠ b) n, less, (λ i, (P i ∧ i ≠ a) ∧ i ≠ b), _, b1, b2, b3)
+  use k + 1
+  by hk, c1, c2, hc
+
+theorem two_dances: ∀ n, ∀ P : N → Prop, ∀ R T : N → N → Prop, ∀ a, (∀ i, P i → i < n) → pairing R P → pairing T P → P a → R a a → (∀ i, P i → R i i → i = a) → ∃ i, P i ∧ T i i
+  say If in one dance exactly one person dances alone, then in every other dance of the same people somebody does.
+  why The first dance shows the crowd is odd. An odd crowd cannot be split into couples.
+  fix n P R T a
+  assume bound r t pa ra lone
+  contra none
+  have alone: ∀ i, P i → ¬T i i
+    fix i
+    assume pi ti
+    apply none
+    use i
+    by pi, ti
+  get k with hk: count P n = 2 * k by pairing_even(n, T, count P n, P, _, bound, t, alone)
+  have an: a < n by bound, pa
+  have c1: count P n = count (λ i, P i ∧ i ≠ a) n + 1 by count_remove, an, pa
+  unfold pairing at r
+  get d1: ∀ i, P i → ∃ j, P j ∧ R i j and d2: ∀ i j, R i j → R j i and d3: ∀ i j k, P i → R i j → R i k → j = k by r
+  have b1: ∀ i, P i ∧ i ≠ a → i < n by bound
+  have b3: ∀ i, P i ∧ i ≠ a → ¬R i i
+    fix i
+    assume h g
+    by lone(i), h, g
+  have b2: pairing R (λ i, P i ∧ i ≠ a)
+    unfold pairing
+    split
+      case
+        fix i
+        assume hi
+        get j with pj: P j and ij: R i j by d1(i), hi
+        have ji: R j i by d2, ij
+        use j
+        split
+          case
+            split
+              case by pj
+              case
+                assume e
+                rewrite e at ji
+                have e2: i = a by d3(a, i, a), pa, ji, ra
+                by e2, hi
+          case by ij
+      case by d2
+      case
+        fix i j j'
+        assume hi
+        by d3(i, j, j'), hi
+  get m with hm: count (λ i, P i ∧ i ≠ a) n = 2 * m by pairing_even(n, R, count (λ i, P i ∧ i ≠ a) n, (λ i, P i ∧ i ≠ a), _, b1, b2, b3)
+  by not_even_and_odd(k, m), hk, c1, hm
