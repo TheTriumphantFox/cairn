@@ -354,7 +354,7 @@ theorem swap_pairs: ∀ p, pairing (dance_swap p) (folded p)
       by only h, g, same_parts(p + 1, j, l)
 
 theorem two_squares: ∀ p k, prime p → p = 4 * k + 1 → ∃ a b, p = a ^ 2 + b ^ 2
-  say Every prime that is one more than a multiple of four is the sum of two squares. (Claimed by Fermat in 1640, proved by Euler, and by Zagier in one sentence.)
+  say Every prime that is one more than a multiple of four is the sum of two squares. (Fermat announced it in a letter dated 25 December 1640, so it is sometimes called his Christmas theorem. Euler proved it. Zagier did it in one sentence.)
   why In the dance of recutting, exactly one windmill dances alone. So the crowd is odd. So in the dance of swapping, somebody dances alone too: a windmill with square sails.
   fix p k
   assume hp hk

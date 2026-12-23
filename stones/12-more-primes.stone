@@ -1,0 +1,543 @@
+# Wilson's theorem
+
+define prod_over (P : N → Prop) (n : N) := ∏ i < n, (if P i then i else 1)
+  say The product of all the numbers below n that have the property P.
+
+theorem prod_over_yes: ∀ P : N → Prop, ∀ n, P n → prod_over P (n + 1) = prod_over P n * n
+  say One more factor, if n has the property.
+  fix P n
+  assume h
+  unfold prod_over
+  rewrite prod_succ, if_true(P n, n, 1)
+
+theorem prod_over_no: ∀ P : N → Prop, ∀ n, ¬P n → prod_over P (n + 1) = prod_over P n
+  say No change, if it does not.
+  fix P n
+  assume h
+  unfold prod_over
+  rewrite prod_succ, if_false(P n, n, 1), mul_one
+
+theorem prod_over_zero: ∀ P : N → Prop, prod_over P 0 = 1
+  say The empty product, again.
+  fix P
+  unfold prod_over
+  by prod_zero
+
+theorem prod_over_congr: ∀ P Q : N → Prop, ∀ n, (∀ i < n, P i ↔ Q i) → prod_over P n = prod_over Q n
+  say Two descriptions of the same numbers have the same product.
+  fix P Q n
+  induct n
+    base
+      assume h
+      rewrite prod_over_zero, prod_over_zero
+    step ih
+      assume h
+      have a: prod_over P n = prod_over Q n
+        apply ih
+        fix i
+        assume hi
+        by h(i)
+      have b: P n ↔ Q n by h
+      either g: P n or g: ¬P n by excluded_middle
+        case
+          have g2: Q n by only b, g
+          rewrite prod_over_yes, prod_over_yes, a
+        case
+          have g2: ¬Q n by only b, g
+          rewrite prod_over_no, prod_over_no, a
+
+theorem prod_over_remove: ∀ P : N → Prop, ∀ n a, a < n → P a → prod_over P n = prod_over (λ i, P i ∧ i ≠ a) n * a
+  say Take one factor out and put it at the end.
+  fix P n a
+  induct n
+    base
+      assume h
+      by arith
+    step ih
+      assume h pa
+      either g: a = n or g: a < n by le_or_lt(n, a), h
+        case
+          rewrite g at pa
+          rewrite g
+          have no: ¬(P n ∧ n ≠ n) by true
+          have gone: prod_over (λ i, P i ∧ i ≠ n) (n + 1) = prod_over (λ i, P i ∧ i ≠ n) n
+            exact prod_over_no((λ i, P i ∧ i ≠ n), n, no)
+          have e: prod_over P n = prod_over (λ i, P i ∧ i ≠ n) n
+            apply prod_over_congr
+            fix i
+            assume hi
+            by hi
+          rewrite prod_over_yes, gone, e
+        case
+          have e: prod_over P n = prod_over (λ i, P i ∧ i ≠ a) n * a by ih
+          either p: P n or p: ¬P n by excluded_middle
+            case
+              have q: P n ∧ n ≠ a by p, g
+              rewrite prod_over_yes, prod_over_yes((λ i, P i ∧ i ≠ a), n), e
+              by ring
+            case
+              have q: ¬(P n ∧ n ≠ a) by p
+              rewrite prod_over_no, prod_over_no((λ i, P i ∧ i ≠ a), n), e
+
+theorem pairing_product: ∀ p n, ∀ R : N → N → Prop, ∀ c, ∀ P : N → Prop, count P n = c → (∀ i, P i → i < n) → pairing R P → (∀ i, P i → ¬R i i) → (∀ i j, R i j → i * j ≡ 1 [p]) → prod_over P n ≡ 1 [p]
+  say If everybody has a partner and each couple multiplies to one, the whole crowd multiplies to one.
+  why The same argument as before: send couples home, one at a time.
+  fix p n R c
+  strong c ih
+  fix P
+  assume hc bound dance alone one
+  either z: c = 0 or z: c ≠ 0 by excluded_middle
+    case
+      have none: ∀ i < n, ¬P i
+        fix i
+        assume hi pi
+        by only count_remove(P, n, i, hi, pi), hc, z
+      have e: prod_over P n = prod_over (λ i, False) n
+        apply prod_over_congr
+        fix i
+        assume hi
+        by only none(i, hi)
+      have e2: ∀ m, prod_over (λ i, False) m = 1
+        fix m
+        induct m
+          base by only prod_over_zero
+          step ihm
+            have f: ¬False by true
+            rewrite prod_over_no((λ i, False), m, f), ihm
+      rewrite e, e2
+      by only cong_refl
+  have some: count P n ≠ 0 by hc, z
+  get a with an: a < n and pa: P a by only count_some(P, n, some)
+  unfold pairing at dance
+  get d1: ∀ i, P i → ∃ j, P j ∧ R i j and d2: ∀ i j, R i j → R j i and d3: ∀ i j k, P i → R i j → R i k → j = k by only dance
+  get b with pb: P b and ab: R a b by only d1(a, pa)
+  have ne: b ≠ a
+    assume e
+    rewrite e at ab
+    by only alone(a), pa, ab
+  have ba: R b a by only d2, ab
+  have c1: count P n = count (λ i, P i ∧ i ≠ a) n + 1 by only count_remove, an, pa
+  have q1: prod_over P n = prod_over (λ i, P i ∧ i ≠ a) n * a by only prod_over_remove, an, pa
+  have bn: b < n by only bound, pb
+  have pb2: P b ∧ b ≠ a by only pb, ne
+  have c2: count (λ i, P i ∧ i ≠ a) n = count (λ i, (P i ∧ i ≠ a) ∧ i ≠ b) n + 1
+    exact count_remove((λ i, P i ∧ i ≠ a), n, b, bn, pb2)
+  have q2: prod_over (λ i, P i ∧ i ≠ a) n = prod_over (λ i, (P i ∧ i ≠ a) ∧ i ≠ b) n * b
+    exact prod_over_remove((λ i, P i ∧ i ≠ a), n, b, bn, pb2)
+  have less: count (λ i, (P i ∧ i ≠ a) ∧ i ≠ b) n < c by only c1, c2, hc
+  have b1: ∀ i, (P i ∧ i ≠ a) ∧ i ≠ b → i < n by only bound
+  have b3: ∀ i, (P i ∧ i ≠ a) ∧ i ≠ b → ¬R i i by only alone
+  have b2: pairing R (λ i, (P i ∧ i ≠ a) ∧ i ≠ b)
+    unfold pairing
+    split
+      case
+        fix i
+        assume hi
+        get pi: P i by only hi
+        get j with pj: P j and ij: R i j by only d1(i, pi)
+        have ji: R j i by only d2, ij
+        use j
+        split
+          case
+            split
+              case
+                split
+                  case by only pj
+                  case
+                    assume e
+                    rewrite e at ji
+                    have e2: i = b by only d3(a, i, b), pa, ji, ab
+                    by only e2, hi
+              case
+                assume e
+                rewrite e at ji
+                have e2: i = a by only d3(b, i, a), pb, ji, ba
+                by only e2, hi
+          case by only ij
+      case by only d2
+      case
+        fix i j j'
+        assume hi
+        by only d3(i, j, j'), hi
+  have rest: prod_over (λ i, (P i ∧ i ≠ a) ∧ i ≠ b) n ≡ 1 [p] by only ih(count (λ i, (P i ∧ i ≠ a) ∧ i ≠ b) n, less, (λ i, (P i ∧ i ≠ a) ∧ i ≠ b), _, b1, b2, b3, one), eq_refl
+  have couple: a * b ≡ 1 [p] by only one, ab
+  calc
+    prod_over P n = prod_over (λ i, (P i ∧ i ≠ a) ∧ i ≠ b) n * (a * b)
+      rewrite q1, q2
+      by ring
+    _ ≡ 1 * 1 [p] by only cong_mul, rest, couple
+    _ = 1 by ring
+
+theorem inverse_exists: ∀ p a, prime p → 0 < a → a < p → ∃ b, 0 < b ∧ b < p ∧ a * b ≡ 1 [p]
+  say On a clock with a prime number of hours, everything but zero can be undone by multiplying.
+  fix p a
+  assume hp h0 h1
+  have p2: 2 ≤ p by prime_ge_two
+  have nd: p ∤ a
+    assume d
+    by dvd_le(p, a, d), h0, h1
+  have c: coprime a p by coprime_comm, prime_coprime
+  get x y with e: a * x = p * y + 1 by bezout_coprime, c, h0
+  have m: x % p ≡ x [p] by cong_mod
+  have g: a * (x % p) ≡ 1 [p]
+    calc
+      a * (x % p) ≡ a * x [p] by only cong_mul, cong_refl, m
+      _ = 1 + p * y by e
+      _ ≡ 1 [p] by only cong_wind
+  use x % p
+  split
+    case
+      contra z
+      have z2: x % p = 0 by z
+      rewrite z2, mul_zero at g
+      by cong_small(p, 0, 1, _, _, g)
+    case by mod_lt
+    case by only g
+
+theorem self_inverse: ∀ q a, prime (q + 1) → a < q + 1 → a * a ≡ 1 [q + 1] → a = 1 ∨ a = q
+  say Only one and minus one are their own inverses.
+  fix q a
+  assume hp ha h
+  have p2: 2 ≤ q + 1 by prime_ge_two
+  either z: a = 0 or z: ∃ b, a = b + 1 by zero_or_succ
+    case
+      rewrite z at h
+      have h2: 0 ≡ 1 [q + 1] by h
+      by cong_small(q + 1, 0, 1, _, _, h2)
+    case
+      get b with hb: a = b + 1 by z
+      have d: q + 1 ∣ b * (b + 2)
+        apply cong_dvd_diff(q + 1, 1)
+        have e: 1 + b * (b + 2) = a * a
+          rewrite hb
+          by ring
+        rewrite e
+        by only h
+      either c: q + 1 ∣ b or c: q + 1 ∣ b + 2 by euclid_lemma(q + 1, b, b + 2, hp, d)
+        case
+          left
+          have b0: ¬(0 < b)
+            assume b0
+            by dvd_le(q + 1, b, c, b0), ha, hb
+          by b0, hb
+        case
+          right
+          have g: q + 1 ≤ b + 2 by dvd_le
+          by g, ha, hb
+
+theorem fact_as_product: ∀ n, prod_over (λ i, 0 < i) (n + 1) = n!
+  say A factorial is the product of everything positive up to n.
+  fix n
+  induct n
+    base
+      have no: ¬(0 < 0) by arith
+      rewrite prod_over_no((λ i, 0 < i), 0, no), prod_over_zero, fact_zero
+    step ih
+      have yes: 0 < n + 1 by arith
+      rewrite prod_over_yes((λ i, 0 < i), n + 1, yes), ih, fact_succ
+
+theorem wilson: ∀ q, prime (q + 1) → q + 1 ∣ q! + 1
+  say If p is prime, p divides (p - 1)! + 1. (Named after Wilson, proved by Lagrange, known to Ibn al-Haytham around the year 1000.)
+  why In the product 1 · 2 · ... · (p - 1), pair each number with its inverse. Every couple multiplies to one. Only 1 and p - 1 are left standing alone, so the product is p - 1.
+  fix q
+  assume hp
+  have p2: 2 ≤ q + 1 by prime_ge_two
+  either q1: q = 1 or q1: 1 < q by p2, trichotomy(q, 1)
+    case
+      rewrite q1
+      have f: (0 + 1)! = 0! * (0 + 1) by fact_succ
+      rewrite zero_add, fact_zero at f
+      apply dvd_intro(1 + 1, _, 1)
+      by f
+  have inner: prod_over (λ i, (0 < i ∧ i ≠ 1) ∧ i ≠ q) (q + 1) ≡ 1 [q + 1]
+    have dance: pairing (λ i j, (0 < i ∧ i < q + 1) ∧ (0 < j ∧ j < q + 1) ∧ i * j ≡ 1 [q + 1]) (λ i, ((0 < i ∧ i ≠ 1) ∧ i ≠ q) ∧ i < q + 1)
+      unfold pairing
+      split
+        case
+          fix i
+          assume hi
+          get b with b0: 0 < b and b1: b < q + 1 and b2: i * b ≡ 1 [q + 1] by inverse_exists(q + 1, i, hp), hi
+          use b
+          split
+            case
+              split
+                case
+                  split
+                    case
+                      split
+                        case by only b0
+                        case
+                          assume e
+                          rewrite e, mul_one at b2
+                          have c: i = 1 by only cong_small(q + 1, i, 1, _, _, b2), hi, p2
+                          by only c, hi
+                    case
+                      assume e
+                      rewrite e at b2
+                      have c: i * q + i ≡ 0 [q + 1]
+                        apply cong_zero_of_dvd
+                        apply dvd_intro(q + 1, _, i)
+                        by ring
+                      have c2: 1 + i ≡ 0 [q + 1]
+                        calc
+                          1 + i ≡ i * q + i [q + 1] by only cong_add, cong_refl, cong_sym, b2
+                          _ ≡ 0 [q + 1] by only c
+                      have c3: q + 1 ∣ 1 + i by only dvd_of_cong_zero, c2
+                      have c4: q + 1 ≤ 1 + i by only dvd_le(q + 1, 1 + i, c3)
+                      by only c4, hi
+                case by only b1
+            case by only hi, b0, b1, b2
+        case
+          fix i j
+          assume h
+          have e: j * i = i * j by ring
+          rewrite e
+          by only h
+        case
+          fix i j k
+          assume hi hj hk
+          get j1: j < q + 1 and j2: i * j ≡ 1 [q + 1] by only hj
+          get k1: k < q + 1 and k2: i * k ≡ 1 [q + 1] by only hk
+          have nd: q + 1 ∤ i
+            assume d
+            by only dvd_le(q + 1, i, d), hi
+          have c: coprime (q + 1) i by only prime_coprime, hp, nd
+          have s: i * j ≡ i * k [q + 1] by only cong_trans(_, _, _, _, j2, cong_sym(_, _, _, k2))
+          by only cong_small(q + 1, j, k, j1, k1, cong_mul_cancel(_, _, _, _, c, s))
+    have r: prod_over (λ i, ((0 < i ∧ i ≠ 1) ∧ i ≠ q) ∧ i < q + 1) (q + 1) ≡ 1 [q + 1]
+      apply pairing_product(q + 1, q + 1, (λ i j, (0 < i ∧ i < q + 1) ∧ (0 < j ∧ j < q + 1) ∧ i * j ≡ 1 [q + 1]), count (λ i, ((0 < i ∧ i ≠ 1) ∧ i ≠ q) ∧ i < q + 1) (q + 1), (λ i, ((0 < i ∧ i ≠ 1) ∧ i ≠ q) ∧ i < q + 1))
+        case by only eq_refl
+        case by true
+        case by only dance
+        case
+          fix i
+          assume hi h
+          have s: i = 1 ∨ i = q by only self_inverse(q, i, hp), hi, h
+          by only s, hi
+        case by true
+    have e: prod_over (λ i, ((0 < i ∧ i ≠ 1) ∧ i ≠ q) ∧ i < q + 1) (q + 1) = prod_over (λ i, (0 < i ∧ i ≠ 1) ∧ i ≠ q) (q + 1)
+      apply prod_over_congr
+      fix i
+      assume hi
+      by hi
+    rewrite ← e
+    by only r
+  have s1: prod_over (λ i, 0 < i) (q + 1) = prod_over (λ i, 0 < i ∧ i ≠ 1) (q + 1) * 1
+    apply prod_over_remove((λ i, 0 < i), q + 1, 1)
+      case by p2
+      case by arith
+  have s2: prod_over (λ i, 0 < i ∧ i ≠ 1) (q + 1) = prod_over (λ i, (0 < i ∧ i ≠ 1) ∧ i ≠ q) (q + 1) * q
+    apply prod_over_remove((λ i, 0 < i ∧ i ≠ 1), q + 1, q)
+      case by arith
+      case by q1
+  rewrite fact_as_product at s1
+  apply dvd_of_cong_zero
+  rewrite s1, s2
+  calc
+    prod_over (λ i, (0 < i ∧ i ≠ 1) ∧ i ≠ q) (q + 1) * q * 1 + 1 = prod_over (λ i, (0 < i ∧ i ≠ 1) ∧ i ≠ q) (q + 1) * q + 1 by ring
+    _ ≡ 1 * q + 1 [q + 1] by only cong_add, cong_mul, cong_refl, inner
+    _ = 0 + (q + 1) * 1 by ring
+    _ ≡ 0 [q + 1] by only cong_wind
+
+theorem wilson_converse: ∀ q, 0 < q → q + 1 ∣ q! + 1 → prime (q + 1)
+  say And only primes do that. A perfect test for primes, and a perfectly useless one: the factorial is far too big.
+  fix q
+  assume h0 h
+  have big: 2 ≤ q + 1 by h0
+  get p with hp: prime p and hd: p ∣ q + 1 by exists_prime_divisor, big
+  either c: p = q + 1 or c: p ≠ q + 1 by excluded_middle
+    case
+      rewrite ← c
+      by hp
+    case
+      apply false_elim
+      have p2: 2 ≤ p by prime_ge_two
+      have le: p ≤ q + 1 by dvd_le
+      have small: p ≤ q by le, c
+      have d1: p ∣ q! by dvd_fact, p2, small
+      have d2: p ∣ q! + 1 by dvd_trans(p, q + 1, q! + 1)
+      by not_dvd_one_more(p, q!, d1, d2), p2
+
+# Primes of a given kind
+
+theorem kind_three_divisor: ∀ n, (∃ k, n = 4 * k + 3) → ∃ p, prime p ∧ p ∣ n ∧ ∃ k, p = 4 * k + 3
+  say A number that is three more than a multiple of four has a prime factor of the same kind.
+  why Numbers one more than a multiple of four, multiplied together, stay that way.
+  fix n
+  strong n ih
+  assume h
+  get k with hk: n = 4 * k + 3 by h
+  have big: 2 ≤ n by hk
+  get p with hp: prime p and hd: p ∣ n by exists_prime_divisor, big
+  get m with hm: n = p * m by dvd_elim, hd
+  have p2: 2 ≤ p by prime_ge_two
+  get q r with e: p = 4 * q + r and hr: r < 4 by division(p, 4)
+  have odd: ∀ j, p ≠ 2 * j
+    fix j
+    assume hj
+    rewrite hj at hm
+    have o: 2 * (j * m) = 2 * (2 * k + 1) + 1 by hm, hk
+    by not_even_and_odd(j * m, 2 * k + 1), o
+  have r0: r ≠ 0
+    assume z
+    by odd(2 * q), e, z
+  have r2: r ≠ 2
+    assume z
+    by odd(2 * q + 1), e, z
+  either c: r = 3 or c: r = 1 by hr, r0, r2, trichotomy(r, 1)
+    case
+      use p
+      split
+        case by hp
+        case by hd
+        case
+          use q
+          by e, c
+    case
+      get s t with f: m = 4 * s + t and ht: t < 4 by division(m, 4)
+      have g: 4 * (4 * q * s + q * t + s) + t = 4 * k + 3
+        have g2: (4 * q + 1) * (4 * s + t) = 4 * k + 3
+          have pe: 4 * q + 1 = p by e, c
+          rewrite pe, ← f, ← hm
+          by hk
+        by g2
+      have t3: t = 3 by division_unique(4, _, t, k, 3, ht, _, g)
+      have mk: ∃ k, m = 4 * k + 3
+        use s
+        by f, t3
+      have m0: 0 < m by f, t3
+      have less: m < n
+        have l: m * 2 ≤ m * p by mul_le_left
+        by l, hm, m0
+      get p' with p1: prime p' and pd: p' ∣ m and pk: ∃ k, p' = 4 * k + 3 by only ih(m, less, mk)
+      use p'
+      split
+        case by p1
+        case
+          rewrite hm
+          by dvd_mul_left, pd
+        case by pk
+
+theorem infinitely_many_three_mod_four: ∀ n, ∃ p, n < p ∧ prime p ∧ ∃ k, p = 4 * k + 3
+  say There is no last prime of the kind 3, 7, 11, 19, 23, ...
+  fix n
+  get m with hm: n! = m + 1 by zero_or_succ(n!), fact_pos(n)
+  have form: ∃ k, 4 * m + 3 = 4 * k + 3
+    use m
+    by ring
+  get p with hp: prime p and hd: p ∣ 4 * m + 3 and hk: ∃ k, p = 4 * k + 3 by only kind_three_divisor(4 * m + 3, form)
+  use p
+  split
+    case
+      contra small
+      have p2: 2 ≤ p by prime_ge_two
+      have d: p ∣ n! by dvd_fact, small, p2
+      have d4: p ∣ 4 * m + 3 + 1
+        have e: 4 * m + 3 + 1 = 4 * n! by hm
+        rewrite e
+        by dvd_mul_left, d
+      by not_dvd_one_more(p, 4 * m + 3, hd, d4), p2
+    case by hp
+    case by hk
+
+theorem minus_one_not_square: ∀ p k x, prime p → p = 4 * k + 3 → ¬(p ∣ x ^ 2 + 1)
+  say For primes of that kind, minus one is never a square on the clock.
+  why If x² were -1, raising it to an odd power would give x to the p - 1 equal to -1; but Fermat says it is 1.
+  fix p k x
+  assume hp hk h
+  have hp': prime (4 * k + 2 + 1)
+    have e: 4 * k + 2 + 1 = p by hk
+    rewrite e
+    by hp
+  have nd: 4 * k + 2 + 1 ∤ x
+    assume d
+    have e: 4 * k + 2 + 1 = p by hk
+    rewrite e at d
+    have d2: p ∣ x ^ 2
+      have e2: x ^ 2 = x * x by ring
+      rewrite e2
+      by dvd_mul_right, d
+    by not_dvd_one_more(p, x ^ 2, d2, h), prime_ge_two(p)
+  have f: x ^ (4 * k + 2) ≡ 1 [4 * k + 2 + 1] by fermat_little_one
+  have e: 4 * k + 2 + 1 = p by hk
+  rewrite e at f
+  have sq: ∀ j, (x ^ 2) ^ (2 * j + 1) + 1 ≡ 0 [p]
+    fix j
+    induct j
+      base
+        have s: (x ^ 2) ^ (2 * 0 + 1) + 1 = x ^ 2 + 1 by ring
+        rewrite s
+        by cong_zero_of_dvd
+      step ihj
+        apply cong_zero_of_dvd
+        have d1: p ∣ (x ^ 2) ^ (2 * j + 1) + 1 by dvd_of_cong_zero
+        have d2: p ∣ ((x ^ 2) ^ (2 * j + 1) + 1) * (x ^ 2 * x ^ 2) by dvd_mul_right
+        get a with ha: x ^ 2 + 1 = p * a by dvd_elim, h
+        get b with hb: ((x ^ 2) ^ (2 * j + 1) + 1) * (x ^ 2 * x ^ 2) = p * b by dvd_elim, d2
+        have big: p ∣ (x ^ 2 + 1) * x ^ 2 + ((x ^ 2) ^ (2 * (j + 1) + 1) + 1)
+          have r: (x ^ 2 + 1) * x ^ 2 + ((x ^ 2) ^ (2 * (j + 1) + 1) + 1) = ((x ^ 2) ^ (2 * j + 1) + 1) * (x ^ 2 * x ^ 2) + (x ^ 2 + 1)
+            have t: (x ^ 2) ^ (2 * (j + 1) + 1) = (x ^ 2) ^ (2 * j + 1) * (x ^ 2 * x ^ 2)
+              have t2: 2 * (j + 1) + 1 = 2 * j + 1 + 2 by ring
+              rewrite t2, pow_add
+              by ring
+            rewrite t
+            by ring
+          rewrite r
+          by dvd_add
+        by dvd_of_add(p, (x ^ 2 + 1) * x ^ 2, _, big), dvd_mul_right
+  have g: (x ^ 2) ^ (2 * k + 1) = x ^ (4 * k + 2)
+    rewrite ← pow_mul
+    have s: 2 * (2 * k + 1) = 4 * k + 2 by ring
+    rewrite s
+  have two: 2 ≡ 0 [p]
+    have s: (x ^ 2) ^ (2 * k + 1) + 1 ≡ 0 [p] by sq
+    rewrite g at s
+    calc
+      2 = 1 + 1 by ring
+      _ ≡ x ^ (4 * k + 2) + 1 [p] by only cong_add, cong_refl, cong_sym, f
+      _ ≡ 0 [p] by only s
+  have d2: p ∣ 2 by dvd_of_cong_zero
+  by dvd_le(p, 2, d2), hk
+
+theorem infinitely_many_one_mod_four: ∀ n, ∃ p, n < p ∧ prime p ∧ ∃ k, p = 4 * k + 1
+  say Nor is there a last one of the kind 5, 13, 17, 29, 37, ... and so, by the windmills, no last prime that is a sum of two squares.
+  why Take a prime factor of (n!)² + 1. It is bigger than n. And minus one is a square on its clock, so it is not of the other kind.
+  fix n
+  have two: 1 ≤ n! by fact_pos(n)
+  have big: 2 ≤ (2 * n!) ^ 2 + 1
+    have e: 1 * 1 ≤ n! * n! by mul_le_mul
+    by e
+  get p with hp: prime p and hd: p ∣ (2 * n!) ^ 2 + 1 by exists_prime_divisor, big
+  have p2: 2 ≤ p by prime_ge_two
+  use p
+  split
+    case
+      contra small
+      have d: p ∣ n! by dvd_fact, small, p2
+      have d2: p ∣ (2 * n!) ^ 2
+        have e: (2 * n!) ^ 2 = n! * (4 * n!) by ring
+        rewrite e
+        by dvd_mul_right, d
+      by not_dvd_one_more(p, (2 * n!) ^ 2, d2, hd), p2
+    case by hp
+    case
+      get q r with e: p = 4 * q + r and hr: r < 4 by division(p, 4)
+      get m with hm: (2 * n!) ^ 2 + 1 = p * m by dvd_elim, hd
+      have odd: ∀ j, p ≠ 2 * j
+        fix j
+        assume hj
+        rewrite hj at hm
+        have o: 2 * (j * m) = 2 * (2 * (n! * n!)) + 1 by hm
+        by not_even_and_odd(j * m, 2 * (n! * n!)), o
+      have r0: r ≠ 0
+        assume z
+        by odd(2 * q), e, z
+      have r2: r ≠ 2
+        assume z
+        by odd(2 * q + 1), e, z
+      have r3: r ≠ 3
+        assume z
+        have e3: p = 4 * q + 3 by e, z
+        by only minus_one_not_square(p, q, 2 * n!, hp, e3), hd
+      use q
+      by e, hr, r0, r2, r3, trichotomy(r, 1)

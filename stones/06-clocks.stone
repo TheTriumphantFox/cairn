@@ -198,7 +198,7 @@ theorem cong_mul_cancel: ∀ m c a b, coprime m c → c * a ≡ c * b [m] → a 
         _ ≡ b + c * y * a [m] by cong_add, cong_refl, cong_sym, g
 
 theorem chinese_remainder: ∀ m n a b, 0 < m → coprime m n → ∃ x, x ≡ a [m] ∧ x ≡ b [n]
-  say Two clocks with nothing in common can show any two times at once. (Sun Zi asked this about counting soldiers, around the year 400.)
+  say Two clocks with nothing in common can show any two times at once. (The puzzle is in Sun Zi's arithmetic book, written some time between 200 and 500.)
   fix m n a b
   assume hm h
   get x y with e: m * x = n * y + 1 by bezout_coprime

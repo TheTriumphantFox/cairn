@@ -1,0 +1,178 @@
+# Every number is one product of primes
+
+theorem prod_congr: ∀ f g : N → N, ∀ n, (∀ i < n, f i = g i) → prod f n = prod g n
+  say Equal factors, equal products.
+  fix f g n
+  induct n
+    base
+      assume h
+      rewrite prod_zero, prod_zero
+    step ih
+      assume h
+      have a: prod f n = prod g n
+        apply ih
+        fix i
+        assume hi
+        by h(i)
+      have b: f n = g n by h
+      rewrite prod_succ, prod_succ, a, b
+
+theorem factoring_exists: ∀ n, 0 < n → ∃ f : N → N, ∃ k, (∀ i < k, prime (f i)) ∧ prod f k = n
+  say Every number is a product of primes. (One is the product of none.)
+  why Split off one prime. What is left is smaller, so it is a product of primes already.
+  fix n
+  strong n ih
+  assume hn
+  either c: n = 1 or c: 2 ≤ n by le_or_lt(2, n)
+    case
+      use (λ i, i), 0
+      rewrite prod_zero
+      split
+        case
+          fix i
+          assume hi
+          by arith
+        case by c
+    case
+      get p with hp: prime p and hd: p ∣ n by exists_prime_divisor, c
+      get m with hm: n = p * m by dvd_elim, hd
+      have p2: 2 ≤ p by prime_ge_two
+      have m0: 0 < m
+        contra z
+        have z2: m = 0 by z
+        rewrite z2 at hm
+        by hm, hn
+      have less: m < n
+        have g: m * 2 ≤ m * p by mul_le_left
+        by g, hm, m0
+      get f : N → N, k with h1: ∀ i < k, prime (f i) and h2: prod f k = m by ih(m, less, m0)
+      use (λ i, if i = k then p else f i), k + 1
+      split
+        case
+          fix i
+          assume hi
+          either e: i = k or e: i ≠ k by excluded_middle
+            case
+              rewrite if_true(i = k, p, f i, e)
+              by hp
+            case
+              rewrite if_false(i = k, p, f i, e)
+              by h1(i), hi, e
+        case
+          have same: ∏ i < k, (if i = k then p else f i) = prod f k
+            apply prod_congr
+            fix i
+            assume hi
+            have e: i ≠ k by hi
+            exact if_false(i = k, p, f i, e)
+          have last: (if k = k then p else f k) = p by if_true, eq_refl
+          rewrite prod_succ, same, last, h2, hm
+          by ring
+
+theorem prime_part: ∀ q, ∀ f : N → N, ∀ k, prime q → (∀ i < k, prime (f i)) → ∃ r, prod f k = q ^ #{i < k | f i = q} * r ∧ q ∤ r
+  say In a product of primes, the power of q is exactly how often q appears.
+  fix q f k
+  assume hq
+  induct k
+    base
+      assume h
+      use 1
+      rewrite prod_zero, count_zero
+      split
+        case by ring
+        case
+          assume d
+          by dvd_one(q, d), prime_ge_two(q)
+    step ih
+      assume h
+      have h': ∀ i < k, prime (f i)
+        fix i
+        assume hi
+        by h(i)
+      have pk: prime (f k) by h
+      get r with h1: prod f k = q ^ #{i < k | f i = q} * r and h2: q ∤ r by ih(h')
+      either c: f k = q or c: f k ≠ q by excluded_middle
+        case
+          have e: #{i < (k + 1) | f i = q} = #{i < k | f i = q} + 1
+            exact count_yes((λ i, f i = q), k, c)
+          use r
+          rewrite prod_succ, h1, e, c
+          split
+            case by ring
+            case by h2
+        case
+          have e: #{i < (k + 1) | f i = q} = #{i < k | f i = q}
+            exact count_no((λ i, f i = q), k, c)
+          use r * f k
+          rewrite prod_succ, h1, e
+          split
+            case by ring
+            case
+              assume d
+              either g: q ∣ r or g: q ∣ f k by euclid_lemma(q, r, f k, hq, d)
+                case by h2, g
+                case by c, prime_dvd_prime(q, f k, hq, pk, g)
+
+theorem power_part_unique: ∀ q r s, prime q → q ∤ r → q ∤ s → ∀ c d, q ^ c * r = q ^ d * s → c = d
+  say And there is only one such power.
+  fix q r s
+  assume hq hr hs
+  have q2: 2 ≤ q by prime_ge_two
+  fix c
+  induct c
+    base
+      fix d
+      assume h
+      either z: d = 0 or z: ∃ e, d = e + 1 by zero_or_succ
+        case by z
+        case
+          get e with he: d = e + 1 by z
+          apply false_elim
+          apply hr
+          apply dvd_intro(q, r, q ^ e * s)
+          rewrite he at h
+          by h
+    step ih
+      fix d
+      assume h
+      either z: d = 0 or z: ∃ e, d = e + 1 by zero_or_succ
+        case
+          apply false_elim
+          apply hs
+          apply dvd_intro(q, s, q ^ c * r)
+          rewrite z at h
+          by h
+        case
+          get e with he: d = e + 1 by z
+          rewrite he at h
+          have h2: q * (q ^ c * r) = q * (q ^ e * s) by h
+          have h3: q ^ c * r = q ^ e * s by mul_cancel(q, _, _, _, h2), q2
+          by ih(e, h3), he
+
+theorem unique_factoring: ∀ f g : N → N, ∀ k m, (∀ i < k, prime (f i)) → (∀ i < m, prime (g i)) → prod f k = prod g m → ∀ q, #{i < k | f i = q} = #{i < m | g i = q}
+  say The fundamental theorem of arithmetic. However you factor a number into primes, each prime turns up the same number of times.
+  fix f g k m
+  assume hf hg h
+  fix q
+  either hq: prime q or hq: ¬prime q by excluded_middle
+    case
+      get r with r1: prod f k = q ^ #{i < k | f i = q} * r and r2: q ∤ r by prime_part(q, f, k, hq, hf)
+      get s with s1: prod g m = q ^ #{i < m | g i = q} * s and s2: q ∤ s by prime_part(q, g, m, hq, hg)
+      rewrite h, s1 at r1
+      by power_part_unique(q, s, r, hq, s2, r2, _, _, r1)
+    case
+      have a: #{i < k | f i = q} = 0
+        apply count_none
+        fix i
+        assume hi e
+        have p: prime (f i) by hf, hi
+        rewrite e at p
+        by hq, p
+      have b: #{i < m | g i = q} = 0
+        apply count_none
+        fix i
+        assume hi e
+        have p: prime (g i) by hg, hi
+        rewrite e at p
+        by hq, p
+      by a, b

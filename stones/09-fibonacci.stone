@@ -1,0 +1,325 @@
+# Fibonacci
+
+note
+  Each number is the sum of the two before it. To define that, the same trick as
+  for recursion: say which pairs (n, value) the rule allows, prove there is
+  always exactly one, and pick it.
+
+define fib_allows (n v : N) := ∀ R : N → N → Prop, R 0 0 → R 1 1 → (∀ k a b, R k a → R (k + 1) b → R (k + 2) (a + b)) → R n v
+  say The rule allows v as the n-th number.
+
+define fib (n : N) := pick (fib_allows n)
+  say The n-th Fibonacci number: 0, 1, 1, 2, 3, 5, 8, 13, ...
+
+theorem fib_allows_zero: fib_allows 0 0
+  say It starts with 0,
+  unfold fib_allows
+  by true
+
+theorem fib_allows_one: fib_allows 1 1
+  say then 1,
+  unfold fib_allows
+  by true
+
+theorem fib_allows_step: ∀ n a b, fib_allows n a → fib_allows (n + 1) b → fib_allows (n + 2) (a + b)
+  say and goes on by adding the last two.
+  fix n a b
+  unfold fib_allows
+  assume ha hb
+  fix R
+  assume h0 h1 hs
+  have pa: R n a by only ha(R, h0, h1, hs)
+  have pb: R (n + 1) b by only hb(R, h0, h1, hs)
+  by only hs(n, a, b, pa, pb)
+
+theorem fib_allows_inv: ∀ n v, fib_allows n v → (n = 0 → v = 0) ∧ (n = 1 → v = 1) ∧ (∀ m, n = m + 2 → ∃ a b, fib_allows m a ∧ fib_allows (m + 1) b ∧ v = a + b)
+  say Nothing gets in by any other door.
+  fix n v
+  assume h
+  have key: fib_allows n v ∧ (n = 0 → v = 0) ∧ (n = 1 → v = 1) ∧ (∀ m, n = m + 2 → ∃ a b, fib_allows m a ∧ fib_allows (m + 1) b ∧ v = a + b)
+    unfold fib_allows at h
+    have g: (λ n v, fib_allows n v ∧ (n = 0 → v = 0) ∧ (n = 1 → v = 1) ∧ (∀ m, n = m + 2 → ∃ a b, fib_allows m a ∧ fib_allows (m + 1) b ∧ v = a + b)) n v
+      apply h((λ n v, fib_allows n v ∧ (n = 0 → v = 0) ∧ (n = 1 → v = 1) ∧ (∀ m, n = m + 2 → ∃ a b, fib_allows m a ∧ fib_allows (m + 1) b ∧ v = a + b)))
+        case
+          split
+            case by fib_allows_zero
+            case by true
+            case by true
+            case
+              fix m
+              assume e
+              by arith
+        case
+          split
+            case by fib_allows_one
+            case by true
+            case by true
+            case
+              fix m
+              assume e
+              by arith
+        case
+          fix k a b
+          assume ga gb
+          get pa: fib_allows k a by only ga
+          get pb: fib_allows (k + 1) b by only gb
+          split
+            case by only fib_allows_step, pa, pb
+            case
+              assume e
+              by arith
+            case
+              assume e
+              by arith
+            case
+              fix m
+              assume e
+              have e2: k = m by e
+              subst e2
+              use a, b
+              by only pa, pb, eq_refl(a + b)
+    by only g
+  by only key
+
+theorem fib_allows_some: ∀ n, (∃ v, fib_allows n v) ∧ ∃ v, fib_allows (n + 1) v
+  say There is always a next one.
+  fix n
+  induct n
+    base
+      split
+        case
+          use 0
+          by fib_allows_zero
+        case
+          use 1
+          by fib_allows_one
+    step ih
+      get a with ha: fib_allows n a by ih
+      get b with hb: fib_allows (n + 1) b by ih
+      split
+        case
+          use b
+          by hb
+        case
+          use a + b
+          by fib_allows_step(n, a, b)
+
+theorem fib_allows_unique: ∀ n v w, fib_allows n v → fib_allows n w → v = w
+  say And only one.
+  fix n
+  strong n ih
+  fix v w
+  assume hv hw
+  have iv: (n = 0 → v = 0) ∧ (n = 1 → v = 1) ∧ (∀ m, n = m + 2 → ∃ a b, fib_allows m a ∧ fib_allows (m + 1) b ∧ v = a + b) by only fib_allows_inv(n, v, hv)
+  have iw: (n = 0 → w = 0) ∧ (n = 1 → w = 1) ∧ (∀ m, n = m + 2 → ∃ a b, fib_allows m a ∧ fib_allows (m + 1) b ∧ w = a + b) by only fib_allows_inv(n, w, hw)
+  either c: n = 0 or c: n = 1 or c: 1 < n by trichotomy(n, 1)
+    case by only c, iv, iw
+    case by only c, iv, iw
+    case
+      get m with hm: 2 + m = n by le_witness(2, n), c
+      have e: n = m + 2 by hm
+      get a b with a1: fib_allows m a and a2: fib_allows (m + 1) b and a3: v = a + b by only iv, e
+      get a' b' with b1: fib_allows m a' and b2: fib_allows (m + 1) b' and b3: w = a' + b' by only iw, e
+      have m1: m < n by e
+      have m2: m + 1 < n by e
+      have p: a = a' by only ih(m, m1, a, a', a1, b1)
+      have q: b = b' by only ih(m + 1, m2, b, b', a2, b2)
+      by only a3, b3, p, q
+
+theorem fib_is: ∀ n v, fib_allows n v → fib n = v
+  say So whatever the rule allows is the n-th number.
+  fix n v
+  assume h
+  have g: fib_allows n (fib n)
+    unfold fib
+    exact pick_spec(fib_allows n, v, h)
+  exact fib_allows_unique(n, fib n, v, g, h)
+
+theorem fib_allowed: ∀ n, fib_allows n (fib n)
+  say And the n-th number is what the rule allows.
+  fix n
+  get v with h: fib_allows n v by fib_allows_some(n)
+  rewrite fib_is(n, v, h)
+  by h
+
+theorem fib_zero: fib 0 = 0
+  say 0,
+  by fib_is, fib_allows_zero
+
+theorem fib_one: fib 1 = 1
+  say 1,
+  by fib_is, fib_allows_one
+
+theorem fib_step: ∀ n, fib (n + 2) = fib n + fib (n + 1)
+  say and each one the sum of the two before.
+  fix n
+  exact fib_is(n + 2, fib n + fib (n + 1), fib_allows_step(n, fib n, fib (n + 1), fib_allowed(n), fib_allowed(n + 1)))
+
+theorem fib_twelve: fib 12 = 144
+  say The twelfth is twelve squared. (Apart from 0 and 1, it is the only square in the whole sequence. That one is true but not on this cairn.)
+  have f2: fib (0 + 2) = fib 0 + fib (0 + 1) by fib_step
+  have f3: fib (1 + 2) = fib 1 + fib (1 + 1) by fib_step
+  have f4: fib (2 + 2) = fib 2 + fib (2 + 1) by fib_step
+  have f5: fib (3 + 2) = fib 3 + fib (3 + 1) by fib_step
+  have f6: fib (4 + 2) = fib 4 + fib (4 + 1) by fib_step
+  have f7: fib (5 + 2) = fib 5 + fib (5 + 1) by fib_step
+  have f8: fib (6 + 2) = fib 6 + fib (6 + 1) by fib_step
+  have f9: fib (7 + 2) = fib 7 + fib (7 + 1) by fib_step
+  have f10: fib (8 + 2) = fib 8 + fib (8 + 1) by fib_step
+  have f11: fib (9 + 2) = fib 9 + fib (9 + 1) by fib_step
+  have f12: fib (10 + 2) = fib 10 + fib (10 + 1) by fib_step
+  by arith, fib_zero, fib_one
+
+theorem fib_sum: ∀ n, ∑ i < n, fib i + 1 = fib (n + 1)
+  say Add up the sequence so far, and one more, and you get the number after next.
+  fix n
+  induct n
+    base
+      rewrite sum_zero
+      by fib_one
+    step ih
+      rewrite sum_succ
+      by ih, fib_step(n)
+
+theorem fib_sum_squares: ∀ n, ∑ i < (n + 1), fib i ^ 2 = fib n * fib (n + 1)
+  say Squares with Fibonacci sides fit together into a rectangle. This is the picture behind the famous spiral.
+  fix n
+  induct n
+    base
+      rewrite sum_succ, sum_zero, fib_zero
+      by ring
+    step ih
+      rewrite sum_succ, ih
+      have e: fib (n + 1) * fib (n + 1 + 1) = fib (n + 1) * (fib n + fib (n + 1)) by rw ← fib_step
+      by e
+
+theorem fib_add: ∀ n m, fib (m + n + 1) = fib (m + 1) * fib (n + 1) + fib m * fib n
+  say Jumping ahead by n: every Fibonacci number is built from products of earlier ones.
+  fix n
+  induct n
+    base
+      fix m
+      rewrite zero_add, fib_zero, fib_one
+      by ring
+    step ih
+      fix m
+      have a: fib (m + 1 + n + 1) = fib (m + 1 + 1) * fib (n + 1) + fib (m + 1) * fib n by ih
+      have b: fib (m + 1 + 1) * fib (n + 1) = (fib m + fib (m + 1)) * fib (n + 1) by rw ← fib_step
+      have c: fib (m + 1) * fib (n + 1 + 1) = fib (m + 1) * (fib n + fib (n + 1)) by rw ← fib_step
+      by only a, b, c
+
+theorem cassini: ∀ n, fib (2 * n) * fib (2 * n + 2) + 1 = fib (2 * n + 1) ^ 2 ∧ fib (2 * n + 1) * fib (2 * n + 3) = fib (2 * n + 2) ^ 2 + 1
+  say Three in a row: the product of the outer two misses the square of the middle one by exactly one, above and below in turn. (It is behind the puzzle where an 8 by 8 square is cut up and reassembled into a 5 by 13 rectangle, with one square too many.)
+  fix n
+  induct n
+    base
+      have f2: fib (0 + 2) = fib 0 + fib (0 + 1) by fib_step
+      have f3: fib (1 + 2) = fib 1 + fib (1 + 1) by fib_step
+      have g2: fib 2 = 1 by f2, fib_zero, fib_one
+      have g3: fib 3 = 2 by f3, g2, fib_one
+      have e: 2 * 0 = 0 by ring
+      rewrite e, zero_add, zero_add, zero_add, fib_zero, fib_one, g2, g3
+      by true
+    step ih
+      have s4: fib (2 * n + 4) = fib (2 * n + 2) + fib (2 * n + 3) by fib_step(2 * n + 2)
+      have s5: fib (2 * n + 5) = fib (2 * n + 3) + fib (2 * n + 4) by fib_step(2 * n + 3)
+      have s3: fib (2 * n + 3) = fib (2 * n + 1) + fib (2 * n + 2) by fib_step(2 * n + 1)
+      get h2: fib (2 * n + 1) * fib (2 * n + 3) = fib (2 * n + 2) ^ 2 + 1 by ih
+      have a: fib (2 * n + 2) * fib (2 * n + 4) + 1 = fib (2 * n + 3) ^ 2
+        have p: fib (2 * n + 2) * fib (2 * n + 4) = fib (2 * n + 2) * (fib (2 * n + 2) + fib (2 * n + 3)) by rw ← s4
+        have q: fib (2 * n + 3) * fib (2 * n + 3) = fib (2 * n + 3) * (fib (2 * n + 1) + fib (2 * n + 2)) by rw ← s3
+        by only p, q, h2
+      have b: fib (2 * n + 3) * fib (2 * n + 5) = fib (2 * n + 4) ^ 2 + 1
+        have p: fib (2 * n + 3) * fib (2 * n + 5) = fib (2 * n + 3) * (fib (2 * n + 3) + fib (2 * n + 4)) by rw ← s5
+        have q: fib (2 * n + 4) * fib (2 * n + 4) = fib (2 * n + 4) * (fib (2 * n + 2) + fib (2 * n + 3)) by rw ← s4
+        by only p, q, a
+      split
+        case by only a
+        case by only b
+
+theorem fib_neighbours_coprime: ∀ n, coprime (fib n) (fib (n + 1))
+  say Neighbours in the sequence have nothing in common.
+  fix n
+  induct n
+    base
+      unfold coprime
+      fix c
+      assume h1 h2
+      rewrite zero_add, fib_one at h2
+      by dvd_one
+    step ih
+      unfold coprime at ih
+      unfold coprime
+      fix c
+      assume h1 h2
+      have h3: c ∣ fib (n + 1) + fib n
+        have e: fib (n + 1) + fib n = fib (n + 1 + 1) by fib_step(n)
+        rewrite e
+        by h2
+      have h4: c ∣ fib n by dvd_of_add(c, fib (n + 1), fib n)
+      by only ih(c, h4, h1)
+
+theorem fib_gcd_shift: ∀ m n, gcd (fib m) (fib (m + n)) = gcd (fib m) (fib n)
+  say Going m further along changes nothing about what is shared with the m-th.
+  fix m n
+  either c: n = 0 or c: ∃ j, n = j + 1 by zero_or_succ
+    case
+      rewrite c, add_zero, fib_zero, gcd_zero
+      apply gcd_unique
+        case by dvd_refl
+        case by dvd_refl
+        case by true
+    case
+      get j with hj: n = j + 1 by c
+      have e: fib (m + n) = fib (m + 1) * fib n + fib m * fib j
+        have e2: fib (m + j + 1) = fib (m + 1) * fib (j + 1) + fib m * fib j by fib_add
+        rewrite hj
+        by e2
+      rewrite e, gcd_add_multiple
+      apply gcd_unique
+        case by gcd_left
+        case by dvd_mul_left, gcd_right
+        case
+          fix c'
+          assume h1 h2
+          have k: coprime c' (fib (m + 1))
+            unfold coprime
+            fix d
+            assume d1 d2
+            have g: coprime (fib m) (fib (m + 1)) by fib_neighbours_coprime
+            unfold coprime at g
+            by only g(d), dvd_trans(d, c', fib m, d1, h1), d2
+          by gcd_greatest, coprime_dvd_of_dvd_mul(c', fib (m + 1), fib n, k, h2)
+
+theorem fib_gcd: ∀ m n, gcd (fib m) (fib n) = fib (gcd m n)
+  say The greatest common divisor of two Fibonacci numbers is a Fibonacci number, and you find which one by taking the greatest common divisor of their positions. (Lucas, 1876)
+  why Euclid's subtraction works on the positions and on the numbers at the same time.
+  have all: ∀ s m n, m + n = s → gcd (fib m) (fib n) = fib (gcd m n)
+    fix s
+    strong s ih
+    fix m n
+    assume hs
+    have go: ∀ u v, u + v = s → u ≤ v → gcd (fib u) (fib v) = fib (gcd u v)
+      fix u v
+      assume h le
+      either z: u = 0 or z: 0 < u by le_or_lt(u, 0)
+        case
+          rewrite z, fib_zero, gcd_comm(0, fib v), gcd_zero, gcd_comm(0, v), gcd_zero
+        case
+          get j with hj: u + j = v by le_witness, le
+          have e1: gcd (fib u) (fib (u + j)) = gcd (fib u) (fib j) by fib_gcd_shift
+          have e2: gcd u (j + u * 1) = gcd u j by gcd_add_multiple
+          have e3: j + u * 1 = v by hj
+          have small: u + j < s by hj, h, z
+          have e4: gcd (fib u) (fib j) = fib (gcd u j) by only ih(u + j, small, u, j), eq_refl(u + j)
+          rewrite e3 at e2
+          rewrite ← hj at e2
+          rewrite ← hj, e1, e4, e2
+    either c: m ≤ n or c: n ≤ m by le_or_lt(m, n)
+      case by only go(m, n, hs, c)
+      case
+        rewrite gcd_comm(fib m, fib n), gcd_comm(m, n)
+        have hs': n + m = s by hs
+        by only go(n, m, hs', c)
+  fix m n
+  by only all(m + n, m, n), eq_refl(m + n)

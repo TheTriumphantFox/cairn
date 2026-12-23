@@ -267,7 +267,7 @@ def norm_pow(t, a, e):
     r = pretty(rest)
     if len(p) == 1:
         if c == 1:
-            return norm_via(t, L('pow_one', a))
+            return norm_via(t, trans(cong(k.app(k.const('^'), a), te), L('pow_one', a)))
         s = plus(num(c - 1), num(1))
         th = L('pow_succ', a, num(c - 1))
     else:

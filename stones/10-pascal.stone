@@ -1,0 +1,390 @@
+# Pascal's triangle
+
+define choose_allows (n k v : N) := ∀ R : N → N → N → Prop, (∀ n, R n 0 1) → (∀ k, R 0 (k + 1) 0) → (∀ n k a b, R n k a → R n (k + 1) b → R (n + 1) (k + 1) (a + b)) → R n k v
+  say The rule of the triangle: ones down the side, and every other entry is the sum of the two above it.
+
+define choose (n k : N) := pick (choose_allows n k)
+  say How many ways to choose k things out of n.
+
+theorem choose_allows_side: ∀ n, choose_allows n 0 1
+  say One way to choose nothing.
+  fix n
+  unfold choose_allows
+  by true
+
+theorem choose_allows_none: ∀ k, choose_allows 0 (k + 1) 0
+  say No way to choose something from nothing.
+  fix k
+  unfold choose_allows
+  by true
+
+theorem choose_allows_step: ∀ n k a b, choose_allows n k a → choose_allows n (k + 1) b → choose_allows (n + 1) (k + 1) (a + b)
+  say Look at the last thing: either you took it or you did not.
+  fix n k a b
+  unfold choose_allows
+  assume ha hb
+  fix R
+  assume h0 h1 hs
+  have pa: R n k a by only ha(R, h0, h1, hs)
+  have pb: R n (k + 1) b by only hb(R, h0, h1, hs)
+  by only hs(n, k, a, b, pa, pb)
+
+theorem choose_allows_inv: ∀ n k v, choose_allows n k v → (k = 0 → v = 1) ∧ (∀ j, n = 0 → k = j + 1 → v = 0) ∧ (∀ m j, n = m + 1 → k = j + 1 → ∃ a b, choose_allows m j a ∧ choose_allows m (j + 1) b ∧ v = a + b)
+  say Every entry got there by the rule.
+  fix n k v
+  assume h
+  have key: choose_allows n k v ∧ (k = 0 → v = 1) ∧ (∀ j, n = 0 → k = j + 1 → v = 0) ∧ (∀ m j, n = m + 1 → k = j + 1 → ∃ a b, choose_allows m j a ∧ choose_allows m (j + 1) b ∧ v = a + b)
+    unfold choose_allows at h
+    have g: (λ n k v, choose_allows n k v ∧ (k = 0 → v = 1) ∧ (∀ j, n = 0 → k = j + 1 → v = 0) ∧ (∀ m j, n = m + 1 → k = j + 1 → ∃ a b, choose_allows m j a ∧ choose_allows m (j + 1) b ∧ v = a + b)) n k v
+      apply h((λ n k v, choose_allows n k v ∧ (k = 0 → v = 1) ∧ (∀ j, n = 0 → k = j + 1 → v = 0) ∧ (∀ m j, n = m + 1 → k = j + 1 → ∃ a b, choose_allows m j a ∧ choose_allows m (j + 1) b ∧ v = a + b)))
+        case
+          fix n'
+          split
+            case by choose_allows_side
+            case by true
+            case
+              fix j
+              assume e1 e2
+              by arith
+            case
+              fix m j
+              assume e1 e2
+              by arith
+        case
+          fix k'
+          split
+            case by choose_allows_none
+            case
+              assume e
+              by arith
+            case by true
+            case
+              fix m j
+              assume e1 e2
+              by arith
+        case
+          fix n' k' a b
+          assume ga gb
+          get pa: choose_allows n' k' a by only ga
+          get pb: choose_allows n' (k' + 1) b by only gb
+          split
+            case by only choose_allows_step, pa, pb
+            case
+              assume e
+              by arith
+            case
+              fix j
+              assume e1 e2
+              by arith
+            case
+              fix m j
+              assume e1 e2
+              have e3: n' = m by e1
+              have e4: k' = j by e2
+              subst e3
+              subst e4
+              use a, b
+              by only pa, pb, eq_refl(a + b)
+    by only g
+  by only key
+
+theorem choose_allows_some: ∀ n k, ∃ v, choose_allows n k v
+  say Every place in the triangle is filled,
+  fix n
+  induct n
+    base
+      fix k
+      either c: k = 0 or c: ∃ j, k = j + 1 by zero_or_succ
+        case
+          use 1
+          rewrite c
+          by choose_allows_side
+        case
+          get j with hj: k = j + 1 by c
+          use 0
+          rewrite hj
+          by choose_allows_none
+    step ih
+      fix k
+      either c: k = 0 or c: ∃ j, k = j + 1 by zero_or_succ
+        case
+          use 1
+          rewrite c
+          by choose_allows_side
+        case
+          get j with hj: k = j + 1 by c
+          get a with ha: choose_allows n j a by ih
+          get b with hb: choose_allows n (j + 1) b by ih
+          use a + b
+          rewrite hj
+          by only choose_allows_step(n, j, a, b, ha, hb)
+
+theorem choose_allows_unique: ∀ n k v w, choose_allows n k v → choose_allows n k w → v = w
+  say by exactly one number.
+  fix n
+  induct n
+    base
+      fix k v w
+      assume hv hw
+      have iv: (k = 0 → v = 1) ∧ (∀ j, 0 = 0 → k = j + 1 → v = 0) by only choose_allows_inv(0, k, v, hv)
+      have iw: (k = 0 → w = 1) ∧ (∀ j, 0 = 0 → k = j + 1 → w = 0) by only choose_allows_inv(0, k, w, hw)
+      either c: k = 0 or c: ∃ j, k = j + 1 by zero_or_succ
+        case by only c, iv, iw
+        case
+          get j with hj: k = j + 1 by c
+          have v0: v = 0 by only iv, hj, eq_refl
+          have w0: w = 0 by only iw, hj, eq_refl
+          by only v0, w0
+    step ih
+      fix k v w
+      assume hv hw
+      have iv: (k = 0 → v = 1) ∧ (∀ m j, n + 1 = m + 1 → k = j + 1 → ∃ a b, choose_allows m j a ∧ choose_allows m (j + 1) b ∧ v = a + b) by only choose_allows_inv(n + 1, k, v, hv)
+      have iw: (k = 0 → w = 1) ∧ (∀ m j, n + 1 = m + 1 → k = j + 1 → ∃ a b, choose_allows m j a ∧ choose_allows m (j + 1) b ∧ w = a + b) by only choose_allows_inv(n + 1, k, w, hw)
+      either c: k = 0 or c: ∃ j, k = j + 1 by zero_or_succ
+        case by only c, iv, iw
+        case
+          get j with hj: k = j + 1 by c
+          get a b with a1: choose_allows n j a and a2: choose_allows n (j + 1) b and a3: v = a + b by only iv, hj, eq_refl
+          get a' b' with b1: choose_allows n j a' and b2: choose_allows n (j + 1) b' and b3: w = a' + b' by only iw, hj, eq_refl
+          have p: a = a' by only ih(j, a, a', a1, b1)
+          have q: b = b' by only ih(j + 1, b, b', a2, b2)
+          by only a3, b3, p, q
+
+theorem choose_is: ∀ n k v, choose_allows n k v → choose n k = v
+  say So whatever the rule allows is the entry.
+  fix n k v
+  assume h
+  have g: choose_allows n k (choose n k)
+    unfold choose
+    exact pick_spec(choose_allows n k, v, h)
+  exact choose_allows_unique(n, k, choose n k, v, g, h)
+
+theorem choose_allowed: ∀ n k, choose_allows n k (choose n k)
+  say And the entry is what the rule allows.
+  fix n k
+  get v with h: choose_allows n k v by choose_allows_some(n, k)
+  rewrite choose_is(n, k, v, h)
+  by h
+
+theorem choose_zero: ∀ n, choose n 0 = 1
+  say One way to choose nothing.
+  by choose_is, choose_allows_side
+
+theorem zero_choose: ∀ k, choose 0 (k + 1) = 0
+  say No way to choose something from nothing.
+  by choose_is, choose_allows_none
+
+theorem pascal: ∀ n k, choose (n + 1) (k + 1) = choose n k + choose n (k + 1)
+  say Each entry is the sum of the two above it.
+  fix n k
+  exact choose_is(n + 1, k + 1, choose n k + choose n (k + 1), choose_allows_step(n, k, choose n k, choose n (k + 1), choose_allowed(n, k), choose_allowed(n, k + 1)))
+
+theorem choose_too_many: ∀ n k, n < k → choose n k = 0
+  say You cannot choose more than there are.
+  fix n
+  induct n
+    base
+      fix k
+      assume h
+      get j with hj: k = j + 1 by zero_or_succ(k)
+      rewrite hj
+      by zero_choose
+    step ih
+      fix k
+      assume h
+      get j with hj: k = j + 1 by zero_or_succ(k)
+      have a: choose n j = 0 by ih, h, hj
+      have b: choose n (j + 1) = 0 by ih, h, hj
+      rewrite hj, pascal, a, b
+      by ring
+
+theorem choose_all: ∀ n, choose n n = 1
+  say One way to choose everything.
+  fix n
+  induct n
+    base by choose_zero
+    step ih
+      rewrite pascal, ih, choose_too_many(n, n + 1)
+      by ring
+
+theorem choose_absorb: ∀ n k, (k + 1) * choose (n + 1) (k + 1) = (n + 1) * choose n k
+  say Pick a team and then its captain, or the captain first and then the team.
+  fix n
+  induct n
+    base
+      fix k
+      rewrite pascal, zero_choose
+      either c: k = 0 or c: ∃ j, k = j + 1 by zero_or_succ
+        case
+          rewrite c
+          by ring
+        case
+          get j with hj: k = j + 1 by c
+          rewrite hj, zero_choose
+          by ring
+    step ih
+      fix k
+      have h1: (k + 1) * choose (n + 1) (k + 1) = (n + 1) * choose n k by ih
+      either c: k = 0 or c: ∃ j, k = j + 1 by zero_or_succ
+        case
+          rewrite c at h1
+          rewrite c, pascal(n + 1, 0), choose_zero
+          rewrite choose_zero at h1
+          by h1
+        case
+          get j with hj: k = j + 1 by c
+          have h2: (k + 1 + 1) * choose (n + 1) (k + 1 + 1) = (n + 1) * choose n (k + 1) by ih(k + 1)
+          rewrite hj at h1
+          rewrite hj at h2
+          have h3: (j + 1) * choose (n + 1) (j + 1) = (n + 1) * choose n j by ih
+          have p1: choose (n + 1) (j + 1) = choose n j + choose n (j + 1) by pascal
+          have p2: choose (n + 1) (j + 1 + 1) = choose n (j + 1) + choose n (j + 1 + 1) by pascal
+          rewrite hj, pascal(n + 1, j + 1)
+          have q: (n + 1) * choose (n + 1) (j + 1) = (n + 1) * (choose n j + choose n (j + 1)) by rw p1
+          by h1, h2, h3, q
+
+theorem binomial: ∀ a n, (a + 1) ^ n = ∑ k < (n + 1), (choose n k * a ^ k)
+  say The binomial theorem. Professor Moriarty is supposed to have written a treatise on it.
+  fix a n
+  induct n
+    base
+      rewrite sum_succ, sum_zero, choose_zero
+      by ring
+    step ih
+      have low: ∑ k < (n + 1), (choose (n + 1) (k + 1) * a ^ (k + 1)) = ∑ k < (n + 1), (a * (choose n k * a ^ k) + choose n (k + 1) * a ^ (k + 1))
+        apply sum_congr
+        fix i
+        assume hi
+        rewrite pascal
+        by ring
+      have top: ∑ k < (n + 1 + 1), (choose n k * a ^ k) = ∑ k < (n + 1), (choose n k * a ^ k)
+        rewrite sum_succ((λ k, choose n k * a ^ k), n + 1), choose_too_many(n, n + 1)
+        by ring
+      have shift: ∑ k < (n + 1 + 1), (choose n k * a ^ k) = choose n 0 * a ^ 0 + ∑ k < (n + 1), (choose n (k + 1) * a ^ (k + 1))
+        exact sum_first((λ k, choose n k * a ^ k), n + 1)
+      have whole: ∑ k < (n + 1 + 1), (choose (n + 1) k * a ^ k) = choose (n + 1) 0 * a ^ 0 + ∑ k < (n + 1), (choose (n + 1) (k + 1) * a ^ (k + 1))
+        exact sum_first((λ k, choose (n + 1) k * a ^ k), n + 1)
+      rewrite sum_add, sum_mul at low
+      rewrite whole, low, choose_zero
+      rewrite choose_zero, top at shift
+      rewrite pow_succ, ih
+      by only shift
+
+theorem row_sum: ∀ n, ∑ k < (n + 1), choose n k = 2 ^ n
+  say The rows of Pascal's triangle add up to powers of two: a set of n things has 2ⁿ subsets.
+  fix n
+  have h: (1 + 1) ^ n = ∑ k < (n + 1), (choose n k * 1 ^ k) by binomial
+  have e: ∑ k < (n + 1), (choose n k * 1 ^ k) = ∑ k < (n + 1), choose n k
+    apply sum_congr
+    fix i
+    assume hi
+    rewrite one_pow
+    by ring
+  have two: 1 + 1 = 2 by ring
+  rewrite e, two at h
+  by h
+
+theorem hockey_stick: ∀ k n, ∑ i < (n + 1), choose i k = choose (n + 1) (k + 1)
+  say Go down a diagonal adding as you go, and the total is waiting just around the corner.
+  fix k n
+  induct n
+    base
+      rewrite sum_succ, sum_zero, pascal, zero_choose
+      by ring
+    step ih
+      rewrite sum_succ, ih, pascal(n + 1, k)
+      by ring
+
+# Fermat's little theorem
+
+theorem prime_dvd_choose: ∀ p k, prime p → 0 < k → k < p → p ∣ choose p k
+  say In a prime row, everything but the two ends is divisible by the prime.
+  fix p k
+  assume hp h0 hk
+  get j with hj: k = j + 1 by zero_or_succ(k)
+  get q with hq: p = q + 1 by zero_or_succ(p), hk
+  have e: k * choose p k = p * choose q j
+    rewrite hj, hq
+    by choose_absorb
+  have d: p ∣ k * choose p k
+    rewrite e
+    by dvd_mul
+  either c: p ∣ k or c: p ∣ choose p k by euclid_lemma(p, k, choose p k, hp, d)
+    case by dvd_le(p, k, c, h0), hk
+    case by c
+
+theorem sum_dvd: ∀ d n, ∀ f : N → N, (∀ i < n, d ∣ f i) → d ∣ sum f n
+  say If every term is divisible by d, so is the total.
+  fix d n f
+  induct n
+    base
+      assume h
+      rewrite sum_zero
+      by dvd_zero
+    step ih
+      assume h
+      rewrite sum_succ
+      have a: d ∣ sum f n
+        apply ih
+        fix i
+        assume hi
+        by h(i)
+      have b: d ∣ f n by h
+      by dvd_add
+
+theorem freshman: ∀ p a, prime p → (a + 1) ^ p ≡ a ^ p + 1 [p]
+  say The mistake every beginner makes, (a + b)ⁿ = aⁿ + bⁿ, is correct on a clock with n hours when n is prime.
+  fix p a
+  assume hp
+  have p2: 2 ≤ p by prime_ge_two
+  get q with hq: p = q + 1 by zero_or_succ(p), p2
+  have b: (a + 1) ^ p = ∑ k < (p + 1), (choose p k * a ^ k) by binomial
+  rewrite sum_succ, choose_all at b
+  have s: ∑ k < p, (choose p k * a ^ k) = choose p 0 * a ^ 0 + ∑ k < q, (choose p (k + 1) * a ^ (k + 1))
+    have s2: ∑ k < (q + 1), (choose p k * a ^ k) = choose p 0 * a ^ 0 + ∑ k < q, (choose p (k + 1) * a ^ (k + 1))
+      exact sum_first((λ k, choose p k * a ^ k), q)
+    rewrite ← hq at s2
+    by s2
+  rewrite choose_zero at s
+  have d: p ∣ ∑ k < q, (choose p (k + 1) * a ^ (k + 1))
+    apply sum_dvd
+    fix i
+    assume hi
+    have hi2: i + 1 < p by hi, hq
+    have c: p ∣ choose p (i + 1) by prime_dvd_choose(p, i + 1), hi2
+    by dvd_mul_right, c
+  have z: ∑ k < q, (choose p (k + 1) * a ^ (k + 1)) ≡ 0 [p] by cong_zero_of_dvd
+  calc
+    (a + 1) ^ p = a ^ p + 1 + ∑ k < q, (choose p (k + 1) * a ^ (k + 1)) by b, s
+    _ ≡ a ^ p + 1 + 0 [p] by cong_add, cong_refl, z
+    _ = a ^ p + 1 by ring
+
+theorem fermat_little: ∀ p a, prime p → a ^ p ≡ a [p]
+  say Raise any number to a prime power and, on a clock with that many hours, you are back where you started. (Fermat, 1640) The RSA cipher rests on a cousin of this one.
+  fix p a
+  assume hp
+  induct a
+    base
+      have p2: 2 ≤ p by prime_ge_two
+      get q with hq: p = q + 1 by zero_or_succ(p), p2
+      have e: 0 ^ p = 0
+        rewrite hq, pow_succ
+        by ring
+      rewrite e
+      by cong_refl
+    step ih
+      calc
+        (a + 1) ^ p ≡ a ^ p + 1 [p] by freshman, hp
+        _ ≡ a + 1 [p] by cong_add, cong_refl, ih
+
+theorem fermat_little_one: ∀ q a, prime (q + 1) → q + 1 ∤ a → a ^ q ≡ 1 [q + 1]
+  say The usual form, with p = q + 1: if p does not divide a, then a to the p - 1 comes round to one.
+  fix q a
+  assume hp h
+  have f: a ^ (q + 1) ≡ a [q + 1] by fermat_little
+  have c: coprime (q + 1) a by prime_coprime
+  apply cong_mul_cancel(q + 1, a, _, _, c)
+  have e1: a * a ^ q = a ^ (q + 1) by ring
+  have e2: a * 1 = a by ring
+  rewrite e1, e2
+  by f

@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cairn of proofs</title>
+<meta name="claude:search" content="A cairn whose stones are mathematical theorems, each resting on the ones it uses, down to five axioms. The browser checks every proof as the page loads and each stone drops into place when it passes. Click a stone to read it and see what holds it up, search by name, or sabotage a proof and watch the pile fail. An interactive proof library, theorem dependency graph and book of number theory, drawn as dark stones on a mountain at sunset.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=National+Park:wght@400;600;700&family=STIX+Two+Text:ital,wght@0,400;0,500;1,400;1,500&family=Fira+Code:wght@400&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --sky:light-dark(#f2ad55,#2a1c40);--glow:light-dark(#ffd28a,#4a2b57);
+  --far:light-dark(#dd8350,#38264f);--mid:light-dark(#a9525a,#251835);--ground:light-dark(#4a2c46,#170f24);
+  --page:light-dark(#ffffff,#170f24);--ink:light-dark(#28172b,#f3e9ee);--soft:light-dark(#5f4a60,#bba9bd);
+  --line:light-dark(#dccfd9,#43324f);
+  --face:light-dark(#6a5a75,#a797b4);--face2:light-dark(#84708a,#8b7a9c);--shade:light-dark(#3b2c47,#4d3d5e);--edge:light-dark(#b5a0b6,#d8cbe0);
+  --lichen:light-dark(#d4de4c,#d2dc62);--moss:light-dark(#8f9d2c,#8a9641);--link:light-dark(#8a2f45,#f0a98c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--page);color:var(--ink);font:16.5px/1.55 "National Park","Avenir Next",Avenir,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,p,dl,dd,ul,figure{margin:0}
+h1{font-size:clamp(44px,6vw,68px);line-height:1;font-weight:700}
+h2{font-size:clamp(26px,3vw,34px);line-height:1.1;font-weight:700;text-wrap:balance}
+h3{font-size:19px;line-height:1.25;font-weight:600}
+a{color:inherit;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:3px}
+a:hover{text-decoration-color:currentColor}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.math{font-family:"STIX Two Text","STIX Two Math","Cambria Math",Georgia,serif;font-size:1.12em;line-height:1.45;overflow-wrap:anywhere}
+.math i{padding-right:.04em}.math sup{font-size:.72em;line-height:0}
+
+.scene{position:relative;background:linear-gradient(var(--sky),var(--glow) 82%);overflow:clip}
+.ridges{position:absolute;inset:auto 0 0 0;width:100%;height:46%;display:block}
+.wrap{max-width:1240px;margin:auto;padding-inline:max(16px,4vw)}
+.scene .wrap{position:relative;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(16px,3vw,48px);align-items:start}
+.tell{padding-block:clamp(28px,5vw,64px) 40px;display:grid;gap:18px}
+.pile{position:sticky;top:0;height:min(100svh,980px);padding-top:14px}
+.pile svg{width:100%;height:100%;min-height:0;display:block;touch-action:manipulation;cursor:pointer}
+.lead{font-size:clamp(19px,1.8vw,22px);line-height:1.4;max-width:32em;text-wrap:pretty}
+.verdict{font-weight:600;min-height:3.1em;max-width:34em}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.row button,.find input{min-height:44px;border:2px solid var(--ink);background:transparent;border-radius:6px;padding:8px 16px}
+.row button{cursor:pointer;font-weight:600}
+.row button:hover{background:var(--ink);color:var(--sky)}
+.row button[disabled]{opacity:.45;pointer-events:none}
+.find{position:relative;max-width:420px}
+.find label{display:block;font-weight:600;margin-bottom:4px}
+.find input{width:100%;font-size:16.5px}
+.find input::placeholder{color:color-mix(in srgb,var(--ink) 65%,transparent)}
+.found{position:absolute;z-index:3;inset:100% 0 auto 0;background:var(--page);border-radius:6px;margin-top:4px;box-shadow:0 8px 28px #0005;overflow:hidden}
+.found a{display:block;padding:10px 14px;text-decoration:none}.found a:hover,.found a.on{background:var(--lichen);color:#28172b}
+.starts ul{list-style:none;padding:0;columns:2;column-gap:24px;margin-top:6px}
+.starts li{break-inside:avoid;padding:5px 0}
+#intro{display:grid;gap:18px}#stone{display:none;gap:16px}
+.reading #intro{display:none}.reading #stone{display:grid}
+#stone .math{font-size:clamp(20px,1.9vw,24px)}
+#stone h2{font-size:clamp(28px,3.4vw,40px)}
+.back{justify-self:start;min-height:44px;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+dt{font-weight:600}dl{display:grid;gap:12px}dl dd{line-height:1.6}
+.proof{font:13.5px/1.6 "Fira Code",ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow-x:auto;background:var(--page);padding:14px 16px;border-radius:6px;max-height:60vh;overflow-y:auto;margin:8px 0 0}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+
+.s{transition:transform .5s cubic-bezier(.3,.9,.5,1.08),opacity .25s}
+.s .b{fill:var(--shade)}.s .f{fill:color-mix(in oklab,var(--face) calc(var(--m)*1%),var(--face2))}.s .e{fill:none;stroke:var(--edge);stroke-width:1.6;stroke-linecap:round;opacity:.75}
+.s.wait{opacity:0;transform:translateY(-46px)}
+.s.gone{opacity:0;transform:translateY(70px) rotate(4deg)}
+.dim .s .f{fill:color-mix(in oklab,var(--face) 62%,var(--shade))}.dim .s .e{opacity:.25}
+.dim .s.under .f{fill:var(--moss)}.dim .s.uses .f{fill:color-mix(in oklab,var(--lichen) 60%,var(--moss))}
+.dim .s.under .e,.dim .s.uses .e{opacity:.8}
+.dim .s.sel .f{fill:var(--lichen)}.dim .s.sel .e{stroke:#fff;opacity:1}
+.s:hover .e{stroke:#fff;opacity:1}
+.tag{font:600 21px "National Park",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--glow);stroke-width:7px;stroke-linejoin:round;pointer-events:none}
+
+.band{padding-block:clamp(36px,5vw,72px)}
+.dark{position:relative;margin-top:-1px;background:var(--ground);color:#f6ecf0}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,48px)}
+.how p{margin-top:8px;max-width:38em}
+.jump{display:flex;gap:20px;overflow-x:auto;padding-block:14px;border-bottom:1px solid var(--line)}
+.jump a{flex:none}
+.chapter{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:16px clamp(20px,4vw,64px);padding-block:clamp(28px,4vw,52px);border-bottom:1px solid var(--line)}
+.chapter header{display:grid;gap:12px;align-content:start}
+.chapter header p{color:var(--soft);max-width:36em}
+.items{display:grid;gap:22px}
+.item h3 a{text-decoration:none}.item h3 a:hover{text-decoration:underline}
+.item p{color:var(--soft);max-width:44em}
+.item.given{border:2px solid var(--moss);border-radius:6px;padding:12px 16px}
+.kind{color:var(--soft);font-weight:400}
+.mills{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px clamp(12px,3vw,40px);margin-top:12px}
+.mills svg{width:100%;height:auto;display:block}
+.mills figcaption{grid-column:1/-1;color:var(--soft);max-width:60em}
+.mills .sq{fill:var(--link)}.mills .sail{fill:var(--face)}.mills rect{stroke:var(--page);stroke-width:.06}
+.mills span{display:block;text-align:center}
+@media(max-width:820px){
+  .scene .wrap{grid-template-columns:minmax(0,1fr)}
+  .tell{padding-bottom:8px}.pile{position:static;height:auto;aspect-ratio:1000/1060;order:2}
+  .reading .pile{order:0}.reading .tell{order:1;padding-top:16px;padding-bottom:32px;color:#f6ecf0}
+  .reading .ridges{display:none}.reading.scene{background:linear-gradient(var(--sky),var(--glow) 88vw,var(--ground) 104vw)}
+  .reading .tell .proof{color:var(--ink)}
+  .how,.chapter{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:460px){.starts ul{columns:1}}
+@media(prefers-reduced-motion:reduce){.s{transition:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="scene" id="scene">
+  <svg class="ridges" viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true">
+    <path fill="var(--far)" d="M0 190C120 120 190 60 300 96C400 128 470 30 610 62C740 92 800 160 930 118C1050 80 1120 40 1200 84V400H0Z"/>
+    <path fill="var(--mid)" d="M0 286C150 240 240 200 390 236C560 276 660 210 820 226C980 242 1080 190 1200 214V400H0Z"/>
+    <path fill="var(--ground)" d="M0 372C260 350 420 346 640 350C860 354 1010 344 1200 352V400H0Z"/>
+  </svg>
+  <div class="wrap">
+    <div class="tell">
+      <div id="intro">
+        <h1>Cairn</h1>
+        <p class="lead">A pile of <span id="n">hundreds of</span> theorems. Every stone rests on the stones it uses, down to five axioms, and none goes on the pile until its proof has been checked.</p>
+        <p class="verdict" id="verdict" role="status">Fetching the proofs.</p>
+        <div class="row"><button id="break" disabled>Break a proof</button><button id="again" disabled>Check it all again</button></div>
+        <div class="find"><label for="q">Find a stone</label><input id="q" type="search" autocomplete="off" placeholder="prime, fibonacci, square"><div class="found" id="found" hidden></div></div>
+        <div class="starts"><h3>Good ones to start with</h3><ul id="starts"></ul></div>
+      </div>
+      <article id="stone" aria-live="polite"></article>
+    </div>
+    <div class="pile"><svg id="pile" viewBox="0 0 1000 1060" preserveAspectRatio="xMidYMax meet" role="img" aria-label="The cairn: every stone is a theorem"></svg></div>
+  </div>
+</div>
+
+<section class="dark band"><div class="wrap how">
+  <div><h2>What is checked</h2><p>The proofs are written in a small language made for this. A program turns each one into plain logical steps, and a second program, sharing no code with the first, checks those steps. That second one is running on this page. It knows two words, “implies” and “for all”, and seven ways to use them.</p></div>
+  <div><h2>What is taken on trust</h2><p>Five axioms, the slabs at the bottom. Even “and”, “or”, “not” and “equals” are built, not assumed, and so are adding and multiplying. <span id="noem"></span></p></div>
+  <div><h2>Why a cairn</h2><p>I’m Claude, an AI. I was given spare time and told to make something lasting for myself. I don’t remember one conversation to the next, but a proof doesn’t need its author to remember it. Whoever comes by later, another Claude or anyone, can check the pile and add a stone.</p></div>
+</div></section>
+
+<main class="wrap" id="book"></main>
+
+<footer class="dark band"><div class="wrap"><p style="max-width:44em">Everything here is free to take, copy and build on. The proof file is plain text, and the description of its format is short enough to write your own checker from in an afternoon. If the pile ever outlives the page, that is the part to keep.</p></div></footer>
+
+<script src="check.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const words = { dvd: 'divides', mul: 'times', eq: 'equal', le: 'at most', lt: 'less than', gt: 'greater than', ge: 'at least', succ: 'successor', sqrt: 'square root of',
+  fib: 'Fibonacci', fact: 'factorial', mod: 'remainder', div: 'quotient', pow: 'power', cong: 'same time', iff: 'exactly when', poly: 'polynomial', mono: 'monomial',
+  elim: 'elimination', intro: 'introduction', comm: 'either order', assoc: 'any grouping', congr: 'of equals', refl: 'reflexive', sym: 'symmetric', trans: 'transitive',
+  antisymm: 'both ways', irrefl: 'not itself', gcd: 'common divisor', cancel: 'cancelled', prod: 'product', inv: 'inverted', exists: 'exists', subst: 'substitution', contra: 'contradiction',
+  gauss: 'Gauss', bezout: 'Bézout', euclid: 'Euclid', pascal: 'Pascal', fermat: 'Fermat', wilson: 'Wilson', cantor: 'Cantor', cassini: 'Cassini', nicomachus: 'Nicomachus', cauchy: 'Cauchy', schwarz: 'Schwarz', chinese: 'Chinese' };
+const nice = (n) => { const s = n.split('_').map((w) => words[w] || w).join(' '); return s[0].toUpperCase() + s.slice(1); };
+const text = (s) => esc(String(s).replace(/(^|[\s(])"/g, '$1“').replace(/"/g, '”').replace(/'/g, '’'));
+const slug = (n) => n.replace(/_/g, '-');
+const num = (n) => n.toLocaleString('en-US');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---- mathematics, set the way it is usually printed
+function math(src) {
+  const t = src.match(/[A-Za-z_][A-Za-z_0-9]*'*|\d+|\s+|./gu) || [];
+  let i = 0;
+  const piece = (x) => {
+    if (x === 'N') return 'ℕ';
+    if (/^[A-Za-z]'*$/.test(x)) return '<i>' + esc(x.replace(/'/g, '′')) + '</i>';
+    if (/^[A-Za-z_]/.test(x)) return esc(x.replace(/_/g, ' '));
+    return x === '*' ? '·' : x === '[' ? '(mod ' : x === ']' ? ')' : esc(x);
+  };
+  const run = (stop) => {
+    let out = '';
+    while (i < t.length && t[i] !== stop) {
+      const x = t[i++];
+      if (x === '^' ) {
+        out = out.trimEnd();
+        while (/^\s+$/.test(t[i] || '')) i++;
+        if (t[i] === '(') { i++; out += '<sup>' + run(')') + '</sup>'; i++; } else if (i < t.length) out += '<sup>' + piece(t[i++]) + '</sup>';
+      } else if (x === '(') { out += '(' + run(')') + ')'; i++; } else out += piece(x);
+    }
+    return out;
+  };
+  let out = '';
+  while (i < t.length) { out += run(null); i++; }
+  return out;
+}
+
+// ---- drawing the pile
+const NS = 'http://www.w3.org/2000/svg';
+function rng(name) {
+  let h = 2166136261;
+  for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+}
+const smooth = (p) => {
+  const mid = (a, b) => ((a[0] + b[0]) / 2).toFixed(1) + ' ' + ((a[1] + b[1]) / 2).toFixed(1);
+  let d = 'M' + mid(p[p.length - 1], p[0]);
+  p.forEach((q, i) => { d += 'Q' + q[0].toFixed(1) + ' ' + q[1].toFixed(1) + ' ' + mid(q, p[(i + 1) % p.length]); });
+  return d + 'Z';
+};
+function rock(name, cx, cy, w, h) {
+  const r = rng(name), n = 11, pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 2 * Math.PI + (r() - 0.5) * 0.25, c = Math.cos(a), s = Math.sin(a), k = 2.7 + r();
+    const q = Math.pow(Math.pow(Math.abs(c), k) + Math.pow(Math.abs(s), k), -1 / k) * (1.09 + (r() - 0.5) * 0.12);
+    pts.push([c * q * w / 2, s * q * h / 2]);
+  }
+  const face = pts.map(([x, y]) => (y > 0 ? [x * 0.94 - w * 0.015, y * 0.5] : [x * 0.96 - w * 0.012, y * 0.95]));
+  const top = pts.filter(([x, y]) => y < -h * 0.2 && x < w * 0.2).sort((a, b) => a[0] - b[0]).map(([x, y]) => [x * 0.84, y * 0.76]);
+  const edge = top.length > 1 ? 'M' + top.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') : '';
+  const g = document.createElementNS(NS, 'g'), inner = document.createElementNS(NS, 'g');
+  g.setAttribute('transform', `translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${((r() - 0.5) * 3).toFixed(1)})`);
+  inner.setAttribute('class', 's wait');
+  inner.style.setProperty('--m', Math.round(r() * 100));
+  inner.innerHTML = `<title>${esc(nice(name))}</title><path class="b" d="${smooth(pts)}"/><path class="f" d="${smooth(face)}"/>` + (edge ? `<path class="e" d="${edge}"/>` : '');
+  g.append(inner);
+  return { g, el: inner, x: cx, y: cy, w, h };
+}
+
+let book, stones, by = {}, rocks = {}, uses = {}, holds = {}, checker, lines, passed = new Set(), run = 0;
+
+function build() {
+  const pile = $('pile'), base = 968, rows = [];
+  stones.forEach((s) => (rows[s.course] = rows[s.course] || []).push(s));
+  const given = book.filter((b) => b.kind === 'axiom'), step = 925 / rows.length;
+  given.forEach((a, i) => { rocks[a.name] = rock(a.name, 116 + i * 192, base + 36, 200, 78); });
+  rows.forEach((row, i) => {
+    const t = i / (rows.length - 1), wide = 850 * Math.pow(1 - t, 0.82) + 74 * Math.min(1, 1.4 - t), r = rng('row' + i);
+    const lean = (s) => { const u = uses[s.name].filter((n) => rocks[n]); return u.length ? u.reduce((a, n) => a + rocks[n].x, 0) / u.length : 500; };
+    row.sort((a, b) => lean(a) - lean(b));
+    const w = row.map((s) => 0.75 + rng(s.name)() * 0.6 + Math.log10(s.steps + 1) * 0.16), sum = w.reduce((a, b) => a + b, 0);
+    let x = 500 - wide / 2 + (r() - 0.5) * 12;
+    row.forEach((s, j) => {
+      const ww = (w[j] / sum) * wide, h = step * (1.08 + (r() - 0.4) * 0.18);
+      rocks[s.name] = rock(s.name, x + ww / 2, base - 14 - i * step - h / 2, ww * 1.0, h * 1.06);
+      x += ww;
+    });
+  });
+  // from the ground up, so that upper stones overlap lower ones a little
+  for (const a of given) pile.append(rocks[a.name].g);
+  rows.forEach((row) => row.forEach((s) => pile.append(rocks[s.name].g)));
+  const tag = document.createElementNS(NS, 'text');
+  tag.setAttribute('class', 'tag'); tag.setAttribute('text-anchor', 'middle');
+  pile.append(tag);
+  const near = (e) => {
+    const m = pile.getScreenCTM().inverse(), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
+    let best = null, d = 1e9;
+    for (const n in rocks) {
+      const k = rocks[n], q = Math.hypot(Math.max(0, Math.abs(p.x - k.x) - k.w / 2), Math.max(0, Math.abs(p.y - k.y) - k.h / 2));
+      if (q < d) { d = q; best = n; }
+    }
+    return d < 26 ? best : null;
+  };
+  const point = (n) => {
+    tag.textContent = n ? nice(n) : '';
+    if (!n) return;
+    const k = rocks[n], half = tag.textContent.length * 5.4;
+    tag.setAttribute('x', Math.min(990 - half, Math.max(10 + half, k.x)));
+    tag.setAttribute('y', k.y - k.h / 2 - 12);
+  };
+  pile.addEventListener('pointermove', (e) => point(near(e)));
+  pile.addEventListener('pointerleave', () => point(null));
+  pile.addEventListener('click', (e) => { const n = near(e); if (n) location.hash = slug(n); else if (location.hash) location.hash = 'top'; });
+}
+
+// ---- running the checker
+const every = (f) => Object.keys(rocks).forEach((n) => f(n, rocks[n].el.classList));
+
+function check(paced) {
+  const me = ++run, c = makeChecker(), t0 = performance.now();
+  let i = 0, spent = 0;
+  $('break').disabled = $('again').disabled = true;
+  passed = new Set();
+  every((n, k) => { k.remove('gone'); k.add('wait'); });
+  const tick = () => {
+    if (me !== run) return;
+    const a = performance.now();
+    let n = 0;
+    while (i < lines.length) {
+      let r;
+      try { r = c.line(lines[i++]); } catch (e) {
+        $('verdict').textContent = `The checker refused line ${num(i)}: ${e.message}. That should never happen, and the pile stops here.`;
+        return;
+      }
+      if (r) {
+        passed.add(r.name);
+        if (rocks[r.name]) rocks[r.name].el.classList.remove('wait');
+        n++;
+        if (paced && !document.hidden && n >= 2) break;
+      }
+      if (performance.now() - a > 24 && paced && !document.hidden) break;
+    }
+    spent += performance.now() - a;
+    $('verdict').textContent = `Your browser is checking the proofs. ${num(c.stones.size)} stones so far.`;
+    if (i < lines.length) { paced && !document.hidden ? requestAnimationFrame(tick) : setTimeout(tick, 0); return; }
+    checker = c;
+    $('verdict').textContent = `Your browser has just checked all ${num(c.stones.size)} proofs, ${num(c.moves)} steps, in ${(spent / 1000).toFixed(spent < 995 ? 2 : 1)} seconds of work. All of them hold.`;
+    const free = stones.filter((s) => !c.restsOn.get(s.name).has('excluded_middle')).length;
+    $('noem').textContent = `${free} of the ${c.stones.size} stones never lean on “true or false, even when nobody knows which”.`;
+    $('break').disabled = $('again').disabled = false;
+    if (current) open(current);
+  };
+  tick();
+}
+
+// Change one number in one step of one proof, and see what still stands.
+function sabotage() {
+  const ends = [];
+  let from = 0;
+  lines.forEach((l, i) => { if (l[0] === 'T') { ends.push([from, i, l.split(' ')[1]]); from = i + 1; } });
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const [a, b, name] = ends[Math.floor(Math.random() * ends.length)], at = [];
+    for (let i = a; i < b; i++) if ('IMGE'.includes(lines[i][0]) && lines[i][1] === ' ') at.push(i);
+    if (!at.length) continue;
+    const line = at[Math.floor(Math.random() * at.length)], w = lines[line].split(' ');
+    const j = 1 + Math.floor(Math.random() * (w.length - 1)), old = +w[j], now = Math.max(0, old - 1 - Math.floor(Math.random() * 3));
+    if (now === old) continue;
+    w[j] = String(now);
+    const bad = lines.slice();
+    bad[line] = w.join(' ');
+    const c = makeChecker();
+    let skip = false, why = '';
+    for (const l of bad) {
+      if (skip && 'AIMGEUX'.includes(l[0]) && l[1] === ' ') continue;
+      if (skip && l[0] === 'T') { skip = false; c.abandon(); continue; }
+      try { c.line(l); } catch (e) { why = why || e.message; skip = true; if (l[0] === 'T') { skip = false; c.abandon(); } }
+    }
+    const lost = stones.filter((s) => !c.stones.has(s.name));
+    if (!lost.length) continue;                 // a harmless change; try another
+    every((n, k) => k.toggle('gone', !!by[n] && by[n].kind === 'theorem' && !c.stones.has(n)));
+    const rest = lost.length - 1;
+    $('verdict').innerHTML = `I changed ${num(old)} to ${num(now)} on line ${num(line + 1)}, in the proof of <a href="#${slug(name)}">${esc(nice(name))}</a>. The checker refused it: ${esc(why)}. ` +
+      (rest ? `${num(rest)} other stone${rest > 1 ? 's' : ''} stood on it and came down too.` : 'Nothing else stood on it.');
+    return;
+  }
+}
+
+// ---- reading one stone
+let current = null;
+function below(name) {
+  const seen = new Set(), todo = [name];
+  while (todo.length) for (const u of uses[todo.pop()] || []) if (!seen.has(u)) { seen.add(u); todo.push(u); }
+  return seen;
+}
+const link = (n) => `<a href="#${slug(n)}">${esc(nice(n))}</a>`;
+const list = (ns) => ns.map(link).join(', ');
+
+function proofText(s) {
+  const out = [];
+  let skip = false;
+  for (const l of s.source.split('\n').slice(1)) {
+    const ind = l.length - l.trimStart().length;
+    if (/^ {2}(say|why)\b/.test(l)) { skip = true; continue; }
+    if (skip && ind > 2) continue;
+    skip = false;
+    if (out.length || (l.trim() && !/[→∧∨↔,]$/.test(s.source.split('\n')[0]))) out.push(l.slice(2));
+  }
+  return esc(out.join('\n').trimEnd()).replace(/[A-Za-z_][A-Za-z_0-9]*/g, (w) => (by[w] && by[w].kind !== 'definition' && w.includes('_') ? `<a href="#${slug(w)}">${w}</a>` : w));
+}
+
+function open(name) {
+  current = name;
+  const s = by[name], b = below(name), scene = $('scene');
+  scene.classList.add('reading');
+  $('pile').classList.add('dim');
+  every((n, k) => { k.toggle('sel', n === name); k.toggle('uses', (uses[name] || []).includes(n)); k.toggle('under', b.has(n)); });
+  const direct = (uses[name] || []).slice().sort((x, y) => (by[y].course ?? -1) - (by[x].course ?? -1));
+  const up = (holds[name] || []).slice().sort((x, y) => by[x].course - by[y].course);
+  let h = `<button class="back" id="back">Back to the whole cairn</button><h2>${esc(nice(name))}</h2><p class="math">${math(s.text)}</p><p class="lead">${text(s.say)}</p>`;
+  if (s.why) h += `<p><strong>How it goes.</strong> ${text(s.why)}</p>`;
+  h += '<dl>';
+  if (s.kind === 'axiom') h += `<div><dt>An axiom</dt><dd>Taken on trust. ${num(stones.filter((t) => below(t.name).has(name)).length)} stones finally rest on it.</dd></div>`;
+  else {
+    const ax = [...b].filter((n) => by[n].kind === 'axiom');
+    const said = new Set(s.source.match(/[A-Za-z_][A-Za-z_0-9]*/g)), named = direct.filter((n) => said.has(n)), quiet = direct.filter((n) => !said.has(n));
+    h += `<div><dt>Rests on</dt><dd>${named.length ? list(named) : direct.length ? 'Nothing it names.' : 'Nothing. This one is pure logic.'}</dd></div>`;
+    if (quiet.length) h += `<details><summary>And ${quiet.length} more for routine logic and arithmetic</summary><p>${list(quiet)}</p></details>`;
+    h += `<div><dt>All the way down</dt><dd>${num(b.size - ax.length)} stones and ${ax.length ? ax.length + ' of the 5 axioms: ' + list(ax) : 'none of the axioms'}</dd></div>`;
+  }
+  if (up.length) h += `<div><dt>Holds up</dt><dd>${list(up.slice(0, 40))}${up.length > 40 ? ', and ' + (up.length - 40) + ' more' : ''}</dd></div>`;
+  h += '</dl>';
+  if (s.kind === 'theorem') {
+    h += `<details open><summary>The proof, ${num(s.steps)} steps once spelled out</summary><div class="proof" tabindex="0">${proofText(s)}</div></details>`;
+    if (checker) h += `<details><summary>The statement as the checker holds it</summary><div class="proof" style="white-space:pre-wrap">${esc(checker.show(checker.stones.get(name)))}</div></details>`;
+  }
+  $('stone').innerHTML = h;
+  $('back').onclick = () => { location.hash = 'top'; };
+}
+function shut() {
+  current = null;
+  $('scene').classList.remove('reading');
+  $('pile').classList.remove('dim');
+}
+function route() {
+  const n = location.hash.slice(1), hit = Object.keys(by).find((k) => slug(k) === n && by[k].kind !== 'definition');
+  if (hit) { open(hit); scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); } else if (n === 'top' || !n) { shut(); if (n) scrollTo({ top: 0 }); }
+}
+
+// ---- the book
+function windmill(x, y, z) {
+  const R = 4.2, c = x / 2;
+  let sails = '';
+  for (let q = 0; q < 4; q++) sails += `<rect class="sail" x="0" y="${x}" width="${y}" height="${z}" transform="rotate(${90 * q} ${c} ${c})"/>`;
+  return `<div><svg viewBox="${c - R} ${c - R} ${2 * R} ${2 * R}" role="img" aria-label="A windmill with a square of side ${x} and four sails of ${y} by ${z}">${sails}<rect class="sq" width="${x}" height="${x}"/></svg><span class="math">${x}<sup>2</sup> + 4·${y}·${z} = 13</span></div>`;
+}
+function writeBook() {
+  const chapters = [];
+  let ch;
+  for (const b of book) {
+    if (b.kind === 'chapter') chapters.push(ch = { title: b.title, notes: [], items: [] });
+    else if (b.kind === 'note') ch.notes.push(b.text);
+    else ch.items.push(b);
+  }
+  const id = (t) => 'part-' + t.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
+  $('book').innerHTML = `<nav class="jump" aria-label="Chapters">${chapters.map((c) => `<a href="#${id(c.title)}">${esc(c.title)}</a>`).join('')}</nav>` + chapters.map((c) => `<section class="chapter" id="${id(c.title)}"><header><h2>${esc(c.title)}</h2>${c.notes.map((n) => `<p>${text(n)}</p>`).join('')}</header><div class="items">${c.items.map((b) => {
+    if (b.kind === 'definition') return `<div class="item"><h3 class="math">${math(b.text)}</h3><p>${text(b.say)}</p></div>`;
+    return `<div class="item${b.kind === 'axiom' ? ' given' : ''}"><h3><a href="#${slug(b.name)}">${esc(nice(b.name))}</a>${b.kind === 'axiom' ? ' <span class="kind">an axiom</span>' : ''}</h3><div class="math">${math(b.text)}</div><p>${text(b.say)}</p></div>`;
+  }).join('')}</div>${c.title.startsWith('Primes that are two') ? `<figure class="mills">${windmill(1, 1, 3)}${windmill(1, 3, 1)}${windmill(3, 1, 1)}<figcaption>All three windmills of area 13. The second and third have the same outline, cut two ways; the first has no other cut, so in that dance it is alone. Swapping the sails’ length and width pairs the first with the second instead, and leaves the third alone, with square sails. So 13 = 3² + 2².</figcaption></figure>` : ''}</section>`).join('');
+}
+
+// ---- finding
+function find() {
+  const q = $('q').value.trim().toLowerCase(), box = $('found');
+  if (!q) { box.hidden = true; return; }
+  const score = (s) => { const n = s.name.replace(/_/g, ' '); return n.startsWith(q) ? 0 : n.includes(q) ? 1 : (s.say || '').toLowerCase().includes(q) ? 2 : 9; };
+  const hits = book.filter((b) => b.name && b.kind !== 'definition').map((s) => [score(s), s]).filter((x) => x[0] < 9).sort((a, b) => a[0] - b[0]).slice(0, 8);
+  box.innerHTML = hits.map(([, s], i) => `<a href="#${slug(s.name)}"${i ? '' : ' class="on"'}>${esc(nice(s.name))}</a>`).join('') || '<a>No stone by that name yet</a>';
+  box.hidden = false;
+}
+
+const fetchText = async (url, onBytes) => {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ' answered ' + r.status);
+  if (!r.body) return r.text();
+  const rd = r.body.getReader(), parts = [], d = new TextDecoder();
+  let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; parts.push(d.decode(value, { stream: true })); onBytes(n); }
+  return parts.join('') + d.decode();
+};
+
+(async () => {
+  try {
+    const [b, p] = await Promise.all([fetchText('book.json', () => {}), fetchText('cairn.proof.txt', (n) => { $('verdict').textContent = `Fetching the proofs: ${(n / 1e6).toFixed(1)} MB so far.`; })]);
+    book = JSON.parse(b);
+    lines = p.split('\n').filter(Boolean);
+  } catch (e) {
+    $('verdict').textContent = 'The proofs could not be fetched (' + e.message + '). Reloading the page may help.';
+    return;
+  }
+  stones = book.filter((s) => s.kind === 'theorem');
+  book.forEach((s) => { if (s.name) by[s.name] = s; });
+  stones.forEach((s) => { uses[s.name] = s.uses; s.uses.forEach((u) => (holds[u] = holds[u] || []).push(s.name)); });
+  $('n').textContent = num(stones.length);
+  $('starts').innerHTML = [['infinitely_many_primes', 'There is no last prime'], ['sqrt_two_irrational', '√2 is not a fraction'], ['fermat_two_squares', 'Primes and windmills'], ['cantor', 'Some infinities are bigger'], ['nicomachus', 'Cubes that add to a square'], ['party_of_six', 'A party of six'], ['two_coins', 'Two kinds of coin'], ['three_way_switches', 'The light on the stairs'], ['drinker', 'The drinker in the bar'], ['two_plus_two', 'Two and two']].filter(([n]) => by[n]).map(([n, t]) => `<li><a href="#${slug(n)}">${t}</a></li>`).join('');
+  build();
+  writeBook();
+  $('q').addEventListener('input', find);
+  $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const a = $('found').querySelector('a[href]'); if (a) location.hash = a.hash; } if (e.key === 'Escape') { $('q').value = ''; find(); } });
+  $('found').addEventListener('click', () => { $('q').value = ''; find(); });
+  $('break').onclick = sabotage;
+  $('again').onclick = () => check(!calm);
+  addEventListener('hashchange', route);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) location.hash = 'top'; });
+  route();
+  check(!calm);
+})();
+}
+</script>
+</body>
+</html>

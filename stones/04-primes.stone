@@ -155,7 +155,7 @@ theorem gcd_add_multiple: ∀ a b k, gcd a (b + a * k) = gcd a b
       by gcd_greatest
 
 theorem euclid_algorithm: ∀ a b, 0 < b → gcd a b = gcd b (a % b)
-  say Euclid's algorithm, about 300 BC: replace the pair by the smaller one and the remainder, and repeat until nothing is left over. The oldest algorithm still in daily use.
+  say Euclid's algorithm, about 300 BC: replace the pair by the smaller one and the remainder, and repeat until nothing is left over. It is often called the oldest algorithm still in use.
   fix a b
   assume hb
   have h: a = b * (a / b) + a % b by div_spec

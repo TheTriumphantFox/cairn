@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Build the cairn: read stones/*.stone in order, prove everything, write the
-proofs to build/cairn.proof and the book to build/book.json.
+proofs to site/cairn.proof.txt and the book to site/book.json.
 
     python3 build.py            prove everything from the ground up
     python3 build.py --quick    while working: trust proofs that passed before
@@ -12,6 +12,7 @@ import glob
 import hashlib
 import json
 import os
+import shutil
 import signal
 import sys
 import time
@@ -65,6 +66,8 @@ def job(name):
         return name, None, uses, steps, time.time() - t0
     except ProofError as e:
         return name, (e.line, e.msg), [], 0, time.time() - t0
+    except Exception as e:
+        return name, (proof[0].line, 'the builder itself failed: %r' % e), [], 0, time.time() - t0
 
 
 def digest(s):
@@ -111,7 +114,6 @@ def main():
     new_cache = dict(cache)
     book, failures, stmt_of, keys = [], 0, {}, {}
     start = time.time()
-    order = []      # what the proof file will contain, in order
 
     for path in sorted(glob.glob(os.path.join(HERE, 'stones', '*.stone'))):
         src = open(path, encoding='utf-8').read()
@@ -143,7 +145,6 @@ def main():
                 for v in reversed(vs):
                     body = sx.lam(v, body)
                 k.define(name, body)
-                order += [('d', n) for n in k.signature if n not in before]
                 stmt_of[name] = tail
                 book.append({'kind': 'definition', 'name': name, 'text': tail, 'say': say, 'line': node.line})
                 continue
@@ -153,11 +154,9 @@ def main():
             name, stmt = name.strip(), stmt.strip()
             before = set(k.signature)
             formula = parse(stmt)
-            order += [('d', n) for n in k.signature if n not in before]
             stmt_of[name] = stmt
             if word == 'axiom':
                 k.axiom(name, formula)
-                order.append(('a', name))
                 book.append({'kind': 'axiom', 'name': name, 'text': stmt, 'say': say, 'line': node.line})
                 continue
             key = digest(text)
@@ -187,8 +186,6 @@ def main():
             dt = time.time() - t0
             if dt > 2:
                 print('  %-32s %6.1f s  %7d moves' % (name, dt, entry['steps']))
-            order += [('d', n) for n in k.signature if n not in before]
-            order.append(('t', name))
             if name == only:
                 break
         else:
@@ -216,9 +213,19 @@ def main():
     if failures:
         raise SystemExit(1)
     if not quick and not only:
+        import courses
         import proof_file
-        proof_file.write(os.path.join(HERE, 'build', 'cairn.proof'), order)
-        json.dump(book, open(os.path.join(HERE, 'build', 'book.json'), 'w'), ensure_ascii=False, indent=1)
+        rows = courses.lay([(b['name'], b['uses']) for b in book if b['kind'] == 'theorem'])
+        level = {n: i for i, row in enumerate(rows) for n in row}
+        for b in book:
+            if b['kind'] == 'theorem':
+                b['course'] = level[b['name']]
+        from_ground = [('a', a) for a in k.axioms] + [('t', n) for row in rows for n in row]
+        proof_file.write(os.path.join(HERE, 'site', 'cairn.proof.txt'), from_ground)
+        with open(os.path.join(HERE, 'site', 'book.json'), 'w', encoding='utf-8') as f:
+            f.write('[\n' + ',\n'.join(json.dumps(b, ensure_ascii=False) for b in book) + '\n]\n')
+        shutil.copy(os.path.join(HERE, 'check.js'), os.path.join(HERE, 'site', 'check.js'))
+        print('%d courses: %s' % (len(rows), ' '.join(str(len(r)) for r in rows)))
 
 
 if __name__ == '__main__':

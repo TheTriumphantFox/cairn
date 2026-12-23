@@ -1,7 +1,7 @@
-// An independent checker for cairn.proof. It shares no code with the builder:
+// An independent checker for the proof file. It shares no code with the builder:
 // it reads the proof file, a line at a time, and believes nothing it is told.
 //
-//   node check.js build/cairn.proof
+//   node check.js site/cairn.proof.txt
 //
 // The web page runs this same file in the browser.
 
@@ -306,8 +306,11 @@ function makeChecker() {
     return wrap(100, [show(h, 100, depth), ...args.map((x) => show(x, 101, depth))].join(' '));
   }
 
+  // give up on the stone in progress; anything that cites it will fail too
+  function abandon() { steps = []; cited = new Set(); }
+
   return {
-    line, show, stones, axioms, definitions, signature, restsOn,
+    line, show, abandon, stones, axioms, definitions, signature, restsOn,
     get moves() { return moves; },
     get lines() { return lines; },
   };
@@ -315,7 +318,7 @@ function makeChecker() {
 
 if (typeof module !== 'undefined' && typeof require !== 'undefined' && require.main === module) {
   const fs = require('fs');
-  const path = process.argv[2] || 'build/cairn.proof';
+  const path = process.argv[2] || 'site/cairn.proof.txt';
   const c = makeChecker();
   const t0 = Date.now();
   let n = 0;

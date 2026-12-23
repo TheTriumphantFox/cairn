@@ -17,7 +17,7 @@ def write(path, order):
     w('cairn 1')
     for c in ('0', 'S', 'pick'):
         w('p %s %s' % (c, type_text(k.signature[c])))
-    tnum, height = {}, {}
+    tnum, height, declared = {}, {}, set()
 
     def h(t):
         r = height.get(t)
@@ -38,6 +38,9 @@ def write(path, order):
         if t.k == 'V':
             s = 'v %s %s' % (t.a, type_text(t.ty))
         elif t.k == 'C':
+            if t.a in k.definitions and t.a not in declared:
+                declared.add(t.a)
+                w('d %s %d' % (t.a, term(k.definitions[t.a])))
             s = 'c ' + t.a
         elif t.k in 'L!':
             # every bound variable is named after the depth of what is inside it
@@ -49,9 +52,9 @@ def write(path, order):
         n = tnum[t] = len(tnum)
         return n
 
+    # Definitions are written the first time something mentions them.
     for kind, name in order:
         if kind == 'd':
-            w('d %s %d' % (name, term(k.definitions[name])))
             continue
         if kind == 'a':
             w('a %s %d' % (name, term(k.axioms[name])))

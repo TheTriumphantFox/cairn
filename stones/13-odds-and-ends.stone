@@ -1,0 +1,296 @@
+# Infinity
+
+theorem cantor: ∀ f : N → N → Prop, ∃ s : N → Prop, ∀ n, ¬(∀ k, f n k ↔ s k)
+  say No list contains every set of numbers. (Cantor, 1891) Some infinities are bigger than others.
+  why Go down the diagonal and disagree: the number n is in the new set exactly when it is not in the n-th set of the list.
+  fix f
+  use (λ k, ¬f k k)
+  fix n
+  assume h
+  get a: f n n → ¬f n n and b: ¬f n n → f n n by h(n)
+  have no: ¬f n n
+    assume y
+    by only a, y
+  by only b, no
+
+theorem cantor_sequences: ∀ f : N → N → N, ∃ g : N → N, ∀ n, ∃ k, f n k ≠ g k
+  say Nor every sequence of numbers.
+  fix f
+  use (λ k, f k k + 1)
+  fix n
+  use n
+  by arith
+
+theorem barber: ∀ shaves : N → N → Prop, ¬∃ b, ∀ x, shaves b x ↔ ¬shaves x x
+  say There is no barber who shaves exactly those who do not shave themselves. The same diagonal, in a village. (Russell)
+  fix shaves
+  assume h
+  get b with hb: ∀ x, shaves b x ↔ ¬shaves x x by h
+  get a: shaves b b → ¬shaves b b and c: ¬shaves b b → shaves b b by hb(b)
+  have no: ¬shaves b b
+    assume y
+    by only a, y
+  by only c, no
+
+theorem infinite_pigeonhole: ∀ k, ∀ c : N → N, (∀ n, c n < k) → ∃ i, i < k ∧ ∀ m, ∃ n, m ≤ n ∧ c n = i
+  say Paint every number with one of k colours, and some colour goes on forever.
+  fix k
+  induct k
+    base
+      fix c
+      assume h
+      by h(0)
+    step ih
+      fix c
+      assume h
+      either g: ∀ m, ∃ n, m ≤ n ∧ c n = k or g: ¬∀ m, ∃ n, m ≤ n ∧ c n = k by excluded_middle
+        case
+          use k
+          split
+            case by arith
+            case by only g
+        case
+          have g2: ∃ m, ¬∃ n, m ≤ n ∧ c n = k by only not_forall((λ m, ∃ n, m ≤ n ∧ c n = k)), g
+          get m with hm: ¬∃ n, m ≤ n ∧ c n = k by only g2
+          have low: ∀ n, c (m + n) < k
+            fix n
+            have a: c (m + n) < k + 1 by h
+            have b: c (m + n) ≠ k
+              assume e
+              apply hm
+              use m + n
+              by e
+            by a, b
+          get i with h1: i < k and h2: ∀ j, ∃ n, j ≤ n ∧ c (m + n) = i by only ih((λ n, c (m + n)), low)
+          use i
+          split
+            case by h1
+            case
+              fix j
+              get n with n1: j ≤ n and n2: c (m + n) = i by only h2
+              use m + n
+              by n1, n2
+
+# Games and puzzles
+
+theorem two_coins: ∀ a b n, coprime (a + 1) (b + 1) → a * b ≤ n → ∃ x y, (a + 1) * x + (b + 1) * y = n
+  say Two kinds of coin whose values share no factor can pay every amount from some point on. With coins of 5 and 8 that point is 4 × 7 = 28.
+  fix a b n
+  assume h big
+  get u v with e: (a + 1) * u = (b + 1) * v + 1 by bezout_coprime(a + 1, b + 1)
+  get q r with d: n * u = (b + 1) * q + r and hr: r < b + 1 by division(n * u, b + 1)
+  have c: (a + 1) * r + (b + 1) * ((a + 1) * q) = n + (b + 1) * (n * v)
+    calc
+      (a + 1) * r + (b + 1) * ((a + 1) * q) = (a + 1) * ((b + 1) * q + r) by ring
+      _ = (a + 1) * (n * u) by rw ← d
+      _ = n * ((a + 1) * u) by ring
+      _ = n * ((b + 1) * v + 1) by rw e
+      _ = n + (b + 1) * (n * v) by ring
+  either g: n * v ≤ (a + 1) * q or g: (a + 1) * q < n * v by le_or_lt
+    case
+      get s with hs: n * v + s = (a + 1) * q by le_witness, g
+      have g2: (b + 1) * (n * v + s) = (b + 1) * ((a + 1) * q) by rw hs
+      use r, s
+      by only c, g2
+    case
+      get s with hs: (a + 1) * q + 1 + s = n * v by le_witness((a + 1) * q + 1, n * v), g
+      have g2: (b + 1) * ((a + 1) * q + 1 + s) = (b + 1) * (n * v) by rw hs
+      have g3: (a + 1) * r ≤ (a + 1) * b by mul_le_left, hr
+      by only c, g2, g3, big
+
+theorem last_impossible_amount: ∀ a b x y, coprime (a + 1) (b + 1) → (a + 1) * x + (b + 1) * y + 1 ≠ a * b
+  say And the amount just before that never can: with 5 and 8, there is no way to pay 27. (Sylvester, 1884)
+  fix a b x y
+  assume h e
+  have s: (a + 1) * (x + 1) + (b + 1) * (y + 1) = (b + 1) * (a + 1) by e
+  have d: b + 1 ∣ (a + 1) * (x + 1)
+    have d1: b + 1 ∣ (b + 1) * (y + 1) + (a + 1) * (x + 1)
+      apply dvd_intro(b + 1, _, a + 1)
+      by s
+    by dvd_of_add(b + 1, (b + 1) * (y + 1), _, d1), dvd_mul
+  have c: coprime (b + 1) (a + 1) by coprime_comm
+  have d2: b + 1 ∣ x + 1 by coprime_dvd_of_dvd_mul(b + 1, a + 1, x + 1, c, d)
+  have l: b + 1 ≤ x + 1 by dvd_le
+  have g: (a + 1) * (b + 1) ≤ (a + 1) * (x + 1) by mul_le_left
+  by g, s
+
+theorem stairwell_light: ∀ up up' : N → Prop, ∀ n a, a < n → up a → ¬up' a → (∀ i < n, i ≠ a → (up i ↔ up' i)) → count up n = count up' n + 1
+  say One light, n switches. Move any one switch, and the number of switches that are up changes by exactly one.
+  fix up up' n a
+  assume ha h1 h2 h
+  have e: count up n = count (λ i, up i ∧ i ≠ a) n + 1 by only count_remove, ha, h1
+  have e2: count (λ i, up i ∧ i ≠ a) n = count up' n
+    apply count_congr
+    fix i
+    assume hi
+    either c: i = a or c: i ≠ a by excluded_middle
+      case
+        rewrite c
+        by only h2
+      case by only h(i, hi, c), c
+  by e, e2
+
+theorem three_way_switches: ∀ up up' : N → Prop, ∀ n a, a < n → up a → ¬up' a → (∀ i < n, i ≠ a → (up i ↔ up' i)) → ((∃ k, count up n = 2 * k + 1) ↔ ¬∃ k, count up' n = 2 * k + 1)
+  say So wire the light to be on when an odd number of switches are up, and any switch, at any time, turns it on if it was off and off if it was on. That is what the travellers between two three-ways and a run of four-ways do. This one is for the electrician who gave me the time to build all this.
+  fix up up' n a
+  assume ha h1 h2 h
+  have e: count up n = count up' n + 1 by only stairwell_light(up, up', n, a, ha, h1, h2, h)
+  split
+    case
+      assume g
+      get k with hk: count up n = 2 * k + 1 by only g
+      assume g2
+      get m with hm: count up' n = 2 * m + 1 by only g2
+      by only not_even_and_odd(k, m), hk, hm, e
+    case
+      assume g
+      either c: ∃ k, count up' n = 2 * k or c: ∃ k, count up' n = 2 * k + 1 by only even_or_odd(count up' n)
+        case
+          get k with hk: count up' n = 2 * k by only c
+          use k
+          by only e, hk
+        case by only g, c
+
+theorem three_of_five: ∀ P : N → Prop, ∃ a b c, 0 < a ∧ a < b ∧ b < c ∧ c < 6 ∧ ((P a ∧ P b ∧ P c) ∨ (¬P a ∧ ¬P b ∧ ¬P c))
+  say Sort five things into two boxes, and one box has at least three. Proved the honest way: every case, one by one.
+  fix P
+  either h1: P 1 or h1: ¬P 1 by excluded_middle
+    case
+      either h2: P 2 or h2: ¬P 2 by excluded_middle
+        case
+          either h3: P 3 or h3: ¬P 3 by excluded_middle
+            case
+              use 1, 2, 3
+              by h1, h2, h3
+            case
+              either h4: P 4 or h4: ¬P 4 by excluded_middle
+                case
+                  use 1, 2, 4
+                  by h1, h2, h4
+                case
+                  either h5: P 5 or h5: ¬P 5 by excluded_middle
+                    case
+                      use 1, 2, 5
+                      by h1, h2, h5
+                    case
+                      use 3, 4, 5
+                      by h3, h4, h5
+        case
+          either h3: P 3 or h3: ¬P 3 by excluded_middle
+            case
+              either h4: P 4 or h4: ¬P 4 by excluded_middle
+                case
+                  use 1, 3, 4
+                  by h1, h3, h4
+                case
+                  either h5: P 5 or h5: ¬P 5 by excluded_middle
+                    case
+                      use 1, 3, 5
+                      by h1, h3, h5
+                    case
+                      use 2, 4, 5
+                      by h2, h4, h5
+            case
+              either h4: P 4 or h4: ¬P 4 by excluded_middle
+                case
+                  either h5: P 5 or h5: ¬P 5 by excluded_middle
+                    case
+                      use 1, 4, 5
+                      by h1, h4, h5
+                    case
+                      use 2, 3, 5
+                      by h2, h3, h5
+                case
+                  use 2, 3, 4
+                  by h2, h3, h4
+    case
+      either h2: P 2 or h2: ¬P 2 by excluded_middle
+        case
+          either h3: P 3 or h3: ¬P 3 by excluded_middle
+            case
+              either h4: P 4 or h4: ¬P 4 by excluded_middle
+                case
+                  use 2, 3, 4
+                  by h2, h3, h4
+                case
+                  either h5: P 5 or h5: ¬P 5 by excluded_middle
+                    case
+                      use 2, 3, 5
+                      by h2, h3, h5
+                    case
+                      use 1, 4, 5
+                      by h1, h4, h5
+            case
+              either h4: P 4 or h4: ¬P 4 by excluded_middle
+                case
+                  either h5: P 5 or h5: ¬P 5 by excluded_middle
+                    case
+                      use 2, 4, 5
+                      by h2, h4, h5
+                    case
+                      use 1, 3, 5
+                      by h1, h3, h5
+                case
+                  use 1, 3, 4
+                  by h1, h3, h4
+        case
+          either h3: P 3 or h3: ¬P 3 by excluded_middle
+            case
+              either h4: P 4 or h4: ¬P 4 by excluded_middle
+                case
+                  either h5: P 5 or h5: ¬P 5 by excluded_middle
+                    case
+                      use 3, 4, 5
+                      by h3, h4, h5
+                    case
+                      use 1, 2, 5
+                      by h1, h2, h5
+                case
+                  use 1, 2, 4
+                  by h1, h2, h4
+            case
+              use 1, 2, 3
+              by h1, h2, h3
+
+theorem party_of_six: ∀ knows : N → N → Prop, ∃ i j k, i < j ∧ j < k ∧ k < 6 ∧ ((knows i j ∧ knows i k ∧ knows j k) ∨ (¬knows i j ∧ ¬knows i k ∧ ¬knows j k))
+  say At any party of six, there are three people who all know each other, or three who are all strangers. (The smallest case of Ramsey's theorem.)
+  why Take one guest. Among the other five, three are all friends of that guest or all strangers to them. Say friends. If any two of those three know each other, they make a trio with the guest. If none do, they are the trio.
+  fix knows
+  get a b c with h0: 0 < a and h1: a < b and h2: b < c and h3: c < 6 and h: (knows 0 a ∧ knows 0 b ∧ knows 0 c) ∨ (¬knows 0 a ∧ ¬knows 0 b ∧ ¬knows 0 c) by three_of_five(knows 0)
+  either ab: knows a b or ab: ¬knows a b by excluded_middle
+    case
+      either f: knows 0 a ∧ knows 0 b ∧ knows 0 c or f: ¬knows 0 a ∧ ¬knows 0 b ∧ ¬knows 0 c by h
+        case
+          use 0, a, b
+          by h0, h1, h2, h3, ab, f
+        case
+          either ac: knows a c or ac: ¬knows a c by excluded_middle
+            case
+              either bc: knows b c or bc: ¬knows b c by excluded_middle
+                case
+                  use a, b, c
+                  by h1, h2, h3, ab, ac, bc
+                case
+                  use 0, b, c
+                  by h0, h1, h2, h3, bc, f
+            case
+              use 0, a, c
+              by h0, h1, h2, h3, ac, f
+    case
+      either f: knows 0 a ∧ knows 0 b ∧ knows 0 c or f: ¬knows 0 a ∧ ¬knows 0 b ∧ ¬knows 0 c by h
+        case
+          either ac: knows a c or ac: ¬knows a c by excluded_middle
+            case
+              use 0, a, c
+              by h0, h1, h2, h3, ac, f
+            case
+              either bc: knows b c or bc: ¬knows b c by excluded_middle
+                case
+                  use 0, b, c
+                  by h0, h1, h2, h3, bc, f
+                case
+                  use a, b, c
+                  by h1, h2, h3, ab, ac, bc
+        case
+          use 0, a, b
+          by h0, h1, h2, h3, ab, f

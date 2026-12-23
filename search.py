@@ -270,6 +270,11 @@ class Search:
 
     def direct(self, goal, facts):
         gh = head(goal)
+        if goal is not false():
+            for f in facts:
+                if f.form is false():
+                    yield lambda f=f: absurd(f.th(), self.settle(goal))
+                    return
         for f in reversed(facts):
             if not could_match(f.form, gh):
                 continue
@@ -543,6 +548,14 @@ def find(goal, ths, depth=4, budget=6000, use_arith=True, named=()):
             if g.form is not f.form:
                 facts, close = s.open_up(facts, g)
                 closers.append(close)
+    s.count = 0
+    if goal is not false() and not arith.arithmetic(goal):
+        th = s.arithmetic(false(), facts)       # facts that already contradict each other
+        if th is not None:
+            th = absurd(th, goal)
+            for c in reversed(closers):
+                th = c(th)
+            return th
     s.count = 0
     for g in s.openings([known(th) for th in named], facts):
         facts, close = s.open_up(facts, g)

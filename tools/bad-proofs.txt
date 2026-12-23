@@ -1,0 +1,127 @@
+# Each block is a proof file that must be refused. The first line of a block says why.
+= the starting point: this one is fine, and must be accepted
+v p o
+A 0
+I 0 0
+G 0 1
+! 0 0
+> 0 0
+! 0 2
+T good 2 3
+= generalising a variable that an assumption still mentions
+v p o
+A 0
+G 0 0
+= leaving an assumption undischarged
+v p o
+! 0 0
+A 1
+T bad 0 1
+= claiming a different statement from the one proved
+v p o
+A 0
+I 0 0
+G 0 1
+! 0 0
+T bad 2 1
+= a theorem with a free variable
+v p o
+A 0
+I 0 0
+> 0 0
+T bad 1 1
+= using p to get q
+v p o
+v q o
+> 0 0
+A 2
+A 1
+M 0 1
+= applying something that is not an implication
+v p o
+A 0
+A 0
+M 0 1
+= an ill-typed application
+v f >no
+v p o
+@ 0 1
+= applying a number
+v a n
+@ 0 0
+= assuming a number
+v a n
+A 0
+= implication between numbers
+v a n
+> 0 0
+= for all over a number
+v a n
+! 0 0
+= instantiating with the wrong type
+v p o
+v a n
+! 0 0
+A 2
+E 0 1
+= instantiating something that is not a for all
+v p o
+A 0
+E 0 0
+= defining the same name twice
+v p o
+! 0 0
+d False 1
+d False 1
+= redefining a primitive symbol
+v p o
+! 0 0
+d S 1
+= a definition with a free variable
+v p o
+d c 0
+= a constant nobody declared
+c mystery
+= an axiom with a free variable
+v p o
+a bad 0
+= citing a theorem that is not there
+X wishful
+= unfolding a name that has no definition
+c 0
+c S
+v P >no
+@ 2 0
+A 3
+U 0 3 S
+= unfolding to something else
+v p o
+! 0 0
+d False 1
+c False
+A 2
+> 2 2
+U 0 3 False
+= taking a name that is taken
+v p o
+! 0 0
+a one 1
+a one 1
+= pointing at a step that does not exist
+v p o
+I 0 7
+= pointing at a term that does not exist
+A 3
+= binding something that is not a variable
+c 0
+v p o
+! 0 1
+= using a step of an earlier proof
+v p o
+A 0
+I 0 0
+G 0 1
+> 0 0
+! 0 1
+T good 2 2
+I 0 0
