@@ -1,0 +1,566 @@
+# Numbers in lights
+
+define lit (b x : N) := ∃ q r, x = 2 ^ b * (2 * q + 1) + r ∧ r < 2 ^ b
+  say Write x in binary, as a row of lamps. Lamp b, worth 2ᵇ, is lit.
+
+theorem lit_le: ∀ b x, lit b x → 2 ^ b ≤ x
+  say A lit lamp is worth no more than the whole number.
+  fix b x
+  assume h
+  unfold lit at h
+  get q r with h1: x = 2 ^ b * (2 * q + 1) + r and h2: r < 2 ^ b by h
+  by only h1
+
+theorem lit_first: ∀ x, ¬lit 0 (2 * x) ∧ lit 0 (2 * x + 1)
+  say The first lamp is lit for odd numbers and dark for even ones.
+  fix x
+  split
+    case
+      assume h
+      unfold lit at h
+      get q r with h1: 2 * x = 2 ^ 0 * (2 * q + 1) + r and h2: r < 2 ^ 0 by h
+      rewrite pow_zero at h1
+      rewrite pow_zero at h2
+      have e: 2 * x = 2 * q + 1 by only h1, h2
+      by only not_even_and_odd(x, q), e
+    case
+      unfold lit
+      use x, 0
+      rewrite pow_zero
+      split
+        case by ring
+        case by arith
+
+theorem lit_rest: ∀ b x e, e < 2 → (lit (b + 1) (2 * x + e) ↔ lit b x)
+  say Halving a number, and forgetting any remainder, moves every lamp down one place.
+  fix b x e
+  assume he
+  unfold lit
+  split
+    case
+      assume h
+      get q r with h1: 2 * x + e = 2 ^ (b + 1) * (2 * q + 1) + r and h2: r < 2 ^ (b + 1) by h
+      rewrite pow_succ at h1
+      rewrite pow_succ at h2
+      get s f with hs: r = 2 * s + f and hf: f < 2 by division(r, 2)
+      have g: 2 * x + e = 2 * (2 ^ b * (2 * q + 1) + s) + f by only h1, hs
+      get g1: x = 2 ^ b * (2 * q + 1) + s by only division_unique(2, x, e, 2 ^ b * (2 * q + 1) + s, f, he, hf, g)
+      use q, s
+      by only g1, hs, h2
+    case
+      assume h
+      get q r with h1: x = 2 ^ b * (2 * q + 1) + r and h2: r < 2 ^ b by h
+      use q, 2 * r + e
+      rewrite pow_succ
+      split
+        case by only h1
+        case by only h2, he
+
+theorem off_or_on: ∀ e, e < 2 → e = 0 ∨ e = 1
+  say Below two there is only zero and one.
+  fix e
+  assume h
+  either c: e = 0 or c: 1 ≤ e by le_or_lt(1, e)
+    case by only c
+    case
+      right
+      by only c, h
+
+theorem same_lamps: ∀ n x y, x ≤ n → y ≤ n → (∀ b, lit b x ↔ lit b y) → x = y
+  say Two numbers with the same lamps lit are the same number.
+  why The first lamps agree, so both are even or both odd. Halve them and ask again.
+  fix n
+  induct n
+    base
+      fix x y
+      assume hx hy h
+      by only hx, hy
+    step ih
+      fix x y
+      assume hx hy h
+      get p e with p1: x = 2 * p + e and p2: e < 2 by division(x, 2)
+      get q f with q1: y = 2 * q + f and q2: f < 2 by division(y, 2)
+      have halves: p = q
+        apply ih
+          case by only hx, p1
+          case by only hy, q1
+          case
+            fix b
+            have a1: lit (b + 1) (2 * p + e) ↔ lit b p by only lit_rest, p2
+            have a2: lit (b + 1) (2 * q + f) ↔ lit b q by only lit_rest, q2
+            have a3: lit (b + 1) x ↔ lit (b + 1) y by only h
+            rewrite p1, q1 at a3
+            by only a1, a2, a3
+      have z: lit 0 x ↔ lit 0 y by only h
+      rewrite p1, q1 at z
+      have ends: e = f
+        either c: e = 0 or c: e = 1 by only off_or_on, p2
+          case
+            either d: f = 0 or d: f = 1 by only off_or_on, q2
+              case by only c, d
+              case
+                rewrite c, d, add_zero at z
+                by only z, lit_first(p), lit_first(q)
+          case
+            either d: f = 0 or d: f = 1 by only off_or_on, q2
+              case
+                rewrite c, d, add_zero at z
+                by only z, lit_first(p), lit_first(q)
+              case by only c, d
+      by only p1, q1, halves, ends
+
+theorem flip_lamps: ∀ b, ∀ D : N → Prop, ∀ x, lit b x → D b → (∀ j, b < j → ¬D j) → ∃ y, y < x ∧ (∀ j, D j → (lit j y ↔ ¬lit j x)) ∧ ∀ j, ¬D j → (lit j y ↔ lit j x)
+  say Flip any lamps you like. If the highest one flipped goes from lit to dark, the number gets smaller, whatever happens below it.
+  fix b
+  induct b
+    base
+      fix D x
+      assume h d0 top
+      get p e with p1: x = 2 * p + e and p2: e < 2 by division(x, 2)
+      have e1: e = 1
+        contra no
+        have e0: e = 0 by only no, p2
+        rewrite p1, e0, add_zero at h
+        by only h, lit_first(p)
+      rewrite e1 at p1
+      have rest: ∀ j, lit (j + 1) (2 * p) ↔ lit (j + 1) x
+        fix j
+        have lt0: 0 < 2 by arith
+        have lt1: 1 < 2 by arith
+        have a1: lit (j + 1) (2 * p + 0) ↔ lit j p by only lit_rest, lt0
+        have a2: lit (j + 1) (2 * p + 1) ↔ lit j p by only lit_rest, lt1
+        rewrite add_zero at a1
+        rewrite p1
+        by only a1, a2
+      use 2 * p
+      split
+        case by only p1
+        case
+          fix j
+          assume dj
+          have j0: j = 0
+            contra no
+            have pos: 0 < j by only no
+            by only top(j, pos), dj
+          rewrite j0, p1
+          by only lit_first(p)
+        case
+          fix j
+          assume dj
+          either c: j = 0 or c: ∃ i, j = i + 1 by zero_or_succ
+            case
+              rewrite c at dj
+              by only dj, d0
+            case
+              get i with hi: j = i + 1 by c
+              rewrite hi
+              exact rest(i)
+    step ih
+      fix D x
+      assume h db top
+      get p e with p1: x = 2 * p + e and p2: e < 2 by division(x, 2)
+      have hp: lit b p
+        rewrite p1 at h
+        by only lit_rest(b, p, e, p2), h
+      have top2: ∀ j, b < j → ¬D (j + 1)
+        fix j
+        assume hj
+        have hj2: b + 1 < j + 1 by only hj
+        exact top(j + 1, hj2)
+      get q with q1: q < p and q2: ∀ j, D (j + 1) → (lit j q ↔ ¬lit j p) and q3: ∀ j, ¬D (j + 1) → (lit j q ↔ lit j p) by only ih((λ j, D (j + 1)), p, hp, db, top2)
+      have first: ∃ f, f < 2 ∧ (D 0 → (lit 0 (2 * q + f) ↔ ¬lit 0 x)) ∧ (¬D 0 → (lit 0 (2 * q + f) ↔ lit 0 x))
+        have lt0: 0 < 2 by arith
+        have lt1: 1 < 2 by arith
+        get dark: ¬lit 0 (2 * q) and light: lit 0 (2 * q + 1) by lit_first(q)
+        either c: (D 0 ∧ ¬lit 0 x) ∨ (¬D 0 ∧ lit 0 x) or c: ¬((D 0 ∧ ¬lit 0 x) ∨ (¬D 0 ∧ lit 0 x)) by excluded_middle
+          case
+            use 1
+            by only lt1, light, c
+          case
+            use 0
+            rewrite add_zero
+            either d: D 0 or d: ¬D 0 by excluded_middle
+              case
+                have l: lit 0 x
+                  contra no
+                  by only c, d, no
+                by only lt0, dark, d, l
+              case
+                have l: ¬lit 0 x
+                  assume no
+                  by only c, d, no
+                by only lt0, dark, d, l
+      get f with f1: f < 2 and f2: D 0 → (lit 0 (2 * q + f) ↔ ¬lit 0 x) and f3: ¬D 0 → (lit 0 (2 * q + f) ↔ lit 0 x) by first
+      use 2 * q + f
+      split
+        case by only q1, p1, f1
+        case
+          fix j
+          assume dj
+          either c: j = 0 or c: ∃ i, j = i + 1 by zero_or_succ
+            case
+              rewrite c at dj
+              rewrite c
+              by only f2, dj
+            case
+              get i with hi: j = i + 1 by c
+              rewrite hi at dj
+              rewrite hi, p1
+              by only lit_rest(i, q, f, f1), lit_rest(i, p, e, p2), q2(i, dj)
+        case
+          fix j
+          assume dj
+          either c: j = 0 or c: ∃ i, j = i + 1 by zero_or_succ
+            case
+              rewrite c at dj
+              rewrite c
+              by only f3, dj
+            case
+              get i with hi: j = i + 1 by c
+              rewrite hi at dj
+              rewrite hi, p1
+              by only lit_rest(i, q, f, f1), lit_rest(i, p, e, p2), q3(i, dj)
+
+# Nim
+
+define nim_move (n : N) (h h' : N → N) := ∃ a, a < n ∧ h' a < h a ∧ ∀ i < n, i ≠ a → h i = h' i
+  say There are n heaps of matches, h i of them in heap i. A move takes as many as you like, but at least one, from a single heap.
+
+define balanced (n : N) (h : N → N) := ∀ b, ∃ k, #{i < n | lit b (h i)} = 2 * k
+  say Write every heap in lamps, one row under another. In every column, the number of lit lamps is even.
+
+theorem one_lamp_changed: ∀ n b a, ∀ h h' : N → N, a < n → (∀ i < n, i ≠ a → h i = h' i) → (lit b (h' a) ↔ ¬lit b (h a)) → ((∃ k, #{i < n | lit b (h i)} = 2 * k) ↔ ¬∃ k, #{i < n | lit b (h' i)} = 2 * k)
+  say Change one lamp in a column, and even becomes odd, or odd even. This is the light on the stairs again.
+  fix n b a h h'
+  assume ha same flip
+  have s1: ∀ i < n, i ≠ a → (lit b (h i) ↔ lit b (h' i))
+    fix i
+    assume hi ne
+    rewrite same(i, hi, ne)
+    by true
+  have s2: ∀ i < n, i ≠ a → (lit b (h' i) ↔ lit b (h i))
+    fix i
+    assume hi ne
+    by only s1(i, hi, ne)
+  have step_: count (λ i, lit b (h i)) n = count (λ i, lit b (h' i)) n + 1 ∨ count (λ i, lit b (h' i)) n = count (λ i, lit b (h i)) n + 1
+    either c: lit b (h a) or c: ¬lit b (h a) by excluded_middle
+      case
+        have c2: ¬lit b (h' a) by only flip, c
+        left
+        exact stairwell_light((λ i, lit b (h i)), (λ i, lit b (h' i)), n, a, ha, c, c2, s1)
+      case
+        have c2: lit b (h' a) by only flip, c
+        right
+        exact stairwell_light((λ i, lit b (h' i)), (λ i, lit b (h i)), n, a, ha, c2, c, s2)
+  split
+    case
+      assume g g2
+      get k with hk: count (λ i, lit b (h i)) n = 2 * k by only g
+      get m with hm: count (λ i, lit b (h' i)) n = 2 * m by only g2
+      either s: count (λ i, lit b (h i)) n = count (λ i, lit b (h' i)) n + 1 or s: count (λ i, lit b (h' i)) n = count (λ i, lit b (h i)) n + 1 by only step_
+        case by only not_even_and_odd(k, m), hk, hm, s
+        case by only not_even_and_odd(m, k), hk, hm, s
+    case
+      assume g
+      either c: ∃ k, count (λ i, lit b (h' i)) n = 2 * k or c: ∃ k, count (λ i, lit b (h' i)) n = 2 * k + 1 by only even_or_odd(count (λ i, lit b (h' i)) n)
+        case by only g, c
+        case
+          get m with hm: count (λ i, lit b (h' i)) n = 2 * m + 1 by only c
+          either s: count (λ i, lit b (h i)) n = count (λ i, lit b (h' i)) n + 1 or s: count (λ i, lit b (h' i)) n = count (λ i, lit b (h i)) n + 1 by only step_
+            case
+              use m + 1
+              by only hm, s
+            case
+              use m
+              by only hm, s
+
+theorem nim_spoil: ∀ n, ∀ h h' : N → N, balanced n h → nim_move n h h' → ¬balanced n h'
+  say From a balanced position, every move spoils the balance.
+  why The heap you took from is a different number now, so at least one of its lamps has changed, and that column has gone odd.
+  fix n h h'
+  assume g m g'
+  unfold nim_move at m
+  get a with ha: a < n and less: h' a < h a and same: ∀ i < n, i ≠ a → h i = h' i by m
+  have e: h' a = h a
+    apply same_lamps(h a)
+      case by only less
+      case by arith
+      case
+        fix b
+        contra no
+        have flip: lit b (h' a) ↔ ¬lit b (h a)
+          either c: lit b (h a) or c: ¬lit b (h a) by excluded_middle
+            case by only no, c
+            case
+              either d: lit b (h' a) or d: ¬lit b (h' a) by excluded_middle
+                case by only c, d
+                case by only no, c, d
+        unfold balanced at g
+        unfold balanced at g'
+        by only one_lamp_changed(n, b, a, h, h', ha, same, flip), g(b), g'(b)
+  by only e, less
+
+theorem greatest: ∀ P : N → Prop, ∀ m, (∃ b, P b) → (∀ b, P b → b < m) → ∃ b, P b ∧ ∀ j, b < j → ¬P j
+  say If something has the property, and nothing past m does, there is a last one that has it.
+  fix P m
+  induct m
+    base
+      assume e h
+      get b with hb: P b by e
+      by only h(b, hb)
+    step ih
+      assume e h
+      either c: P m or c: ¬P m by excluded_middle
+        case
+          use m
+          split
+            case by only c
+            case
+              fix j
+              assume hj pj
+              by only h(j, pj), hj
+        case
+          apply ih
+            case by only e
+            case
+              fix b
+              assume pb
+              have ne: b ≠ m
+                assume z
+                rewrite z at pb
+                by only c, pb
+              by only h(b, pb), ne
+
+theorem sum_term: ∀ f : N → N, ∀ n a, a < n → f a ≤ sum f n
+  say No single term is more than the total.
+  fix f n a
+  induct n
+    base
+      assume h
+      by only h
+    step ih
+      assume h
+      rewrite sum_succ
+      either c: a = n or c: a ≠ n by excluded_middle
+        case
+          rewrite c
+          by arith
+        case by ih, h, c
+
+theorem nim_repair: ∀ n, ∀ h : N → N, ¬balanced n h → ∃ h' : N → N, nim_move n h h' ∧ balanced n h'
+  say From a position out of balance, some move puts it right.
+  why Look at the highest column that is odd. Some heap has that lamp lit. Flip that heap's lamp in every odd column: the highest goes dark, so the heap got smaller, and that is a move.
+  fix n h
+  assume g
+  have some: ∃ b, ¬∃ k, #{i < n | lit b (h i)} = 2 * k
+    contra no
+    apply g
+    unfold balanced
+    fix b
+    contra no2
+    apply no
+    use b
+    by only no2
+  have holds: ∀ b, (¬∃ k, #{i < n | lit b (h i)} = 2 * k) → ∃ i, i < n ∧ lit b (h i)
+    fix b
+    assume o
+    apply count_some((λ i, lit b (h i)), n)
+    assume z
+    apply o
+    use 0
+    rewrite z
+    by ring
+  have low: ∀ b, (¬∃ k, #{i < n | lit b (h i)} = 2 * k) → b < sum h n
+    fix b
+    assume o
+    get i with hi: i < n and li: lit b (h i) by only holds(b, o)
+    by only lit_le(b, h i, li), lt_two_pow(b), sum_term(h, n, i, hi)
+  get b with b1: ¬∃ k, #{i < n | lit b (h i)} = 2 * k and b2: ∀ j, b < j → ¬¬∃ k, #{i < n | lit j (h i)} = 2 * k by only greatest((λ b, ¬∃ k, #{i < n | lit b (h i)} = 2 * k), sum h n, some, low)
+  get a with ha: a < n and la: lit b (h a) by only holds(b, b1)
+  get y with y1: y < h a and y2: ∀ j, (¬∃ k, #{i < n | lit j (h i)} = 2 * k) → (lit j y ↔ ¬lit j (h a)) and y3: ∀ j, ¬(¬∃ k, #{i < n | lit j (h i)} = 2 * k) → (lit j y ↔ lit j (h a)) by only flip_lamps(b, (λ j, ¬∃ k, #{i < n | lit j (h i)} = 2 * k), h a, la, b1, b2)
+  have here: (if a = a then y else h a) = y by only if_true, eq_refl
+  have same: ∀ i < n, i ≠ a → h i = (if i = a then y else h i)
+    fix i
+    assume hi ne
+    by only eq_sym, if_false(i = a, y, h i, ne)
+  use (λ i, if i = a then y else h i)
+  split
+    case
+      unfold nim_move
+      use a
+      split
+        case by only ha
+        case
+          rewrite here
+          by only y1
+        case
+          exact same
+    case
+      unfold balanced
+      fix j
+      either c: ∃ k, #{i < n | lit j (h i)} = 2 * k or c: ¬∃ k, #{i < n | lit j (h i)} = 2 * k by excluded_middle
+        case
+          have cc: ¬¬∃ k, #{i < n | lit j (h i)} = 2 * k
+            assume no
+            by only no, c
+          have keep: #{i < n | lit j (if i = a then y else h i)} = #{i < n | lit j (h i)}
+            apply count_congr
+            fix i
+            assume hi
+            either e: i = a or e: i ≠ a by excluded_middle
+              case
+                rewrite e, here
+                by only y3(j, cc)
+              case
+                rewrite ← same(i, hi, e)
+                by true
+          rewrite keep
+          exact c
+        case
+          have flip: lit j (if a = a then y else h a) ↔ ¬lit j (h a)
+            rewrite here
+            exact y2(j, c)
+          have t: (∃ k, #{i < n | lit j (h i)} = 2 * k) ↔ ¬∃ k, #{i < n | lit j (if i = a then y else h i)} = 2 * k
+            exact one_lamp_changed(n, j, a, h, (λ i, if i = a then y else h i), ha, same, flip)
+          contra no
+          by only c, t, no
+
+define nim_wins (n : N) (h : N → N) := ∀ W L : (N → N) → Prop, (∀ g : N → N, (∀ g' : N → N, nim_move n g g' → W g') → L g) → (∀ g g' : N → N, nim_move n g g' → L g' → W g) → W h
+  say The player to move can force a win: there is a move to a position where the other player loses.
+
+define nim_loses (n : N) (h : N → N) := ∀ W L : (N → N) → Prop, (∀ g : N → N, (∀ g' : N → N, nim_move n g g' → W g') → L g) → (∀ g g' : N → N, nim_move n g g' → L g' → W g) → L h
+  say The player to move loses against good play: every move leads to a position where the other player wins. With no matches left there is no move at all, so that is lost too.
+
+theorem sum_smaller: ∀ f g : N → N, ∀ n a, a < n → f a < g a → (∀ i < n, i ≠ a → g i = f i) → sum f n < sum g n
+  say Make one term smaller and the total gets smaller.
+  fix f g n a
+  induct n
+    base
+      assume h
+      by only h
+    step ih
+      assume h less same
+      rewrite sum_succ, sum_succ
+      either c: a = n or c: a ≠ n by excluded_middle
+        case
+          have e: sum f n = sum g n
+            apply sum_congr
+            fix i
+            assume hi
+            have hi2: i < n + 1 by only hi
+            have ne: i ≠ a by only hi, c
+            by only eq_sym, same(i, hi2, ne)
+          rewrite c at less
+          by only e, less
+        case
+          have han: a < n by only h, c
+          have last: n < n + 1 by arith
+          have ne: n ≠ a by only han
+          have e: g n = f n by only same(n, last, ne)
+          have s2: ∀ i < n, i ≠ a → g i = f i
+            fix i
+            assume hi nei
+            have hi2: i < n + 1 by only hi
+            exact same(i, hi2, nei)
+          by only ih(han, less, s2), e
+
+theorem nim_play: ∀ n t, ∀ h : N → N, sum h n = t → (balanced n h → nim_loses n h) ∧ (¬balanced n h → nim_wins n h)
+  say Keep restoring the balance. The other player always has to spoil it, the matches run out, and the empty table is balanced, so it is the other player who is stuck.
+  fix n t
+  strong t ih
+  fix h
+  assume ht
+  have fewer: ∀ g : N → N, nim_move n h g → sum g n < t
+    fix g
+    assume m
+    unfold nim_move at m
+    get a with ha: a < n and less: g a < h a and same: ∀ i < n, i ≠ a → h i = g i by m
+    rewrite ← ht
+    exact sum_smaller(g, h, n, a, ha, less, same)
+  split
+    case
+      assume b
+      unfold nim_loses
+      fix W L
+      assume r1 r2
+      apply r1
+      fix g
+      assume m
+      have nb: ¬balanced n g by only nim_spoil(n, h, g, b, m)
+      get p1: balanced n g → nim_loses n g and p2: ¬balanced n g → nim_wins n g by ih(sum g n, fewer(g, m), g, eq_refl(sum g n))
+      have w: nim_wins n g by only p2, nb
+      unfold nim_wins at w
+      exact w(W, L, r1, r2)
+    case
+      assume b
+      get g : N → N with m: nim_move n h g and bg: balanced n g by only nim_repair(n, h, b)
+      get p1: balanced n g → nim_loses n g and p2: ¬balanced n g → nim_wins n g by ih(sum g n, fewer(g, m), g, eq_refl(sum g n))
+      have l: nim_loses n g by only p1, bg
+      unfold nim_loses at l
+      unfold nim_wins
+      fix W L
+      assume r1 r2
+      exact r2(h, g, m, l(W, L, r1, r2))
+
+theorem nim: ∀ n, ∀ h : N → N, nim_wins n h ↔ ¬balanced n h
+  say Nim, solved: take turns removing matches from any one heap, and whoever takes the last one wins. If some column of lamps is odd, the player to move can win. If none is, only a mistake by the other player will help. (Bouton, 1901)
+  fix n h
+  get p1: balanced n h → nim_loses n h and p2: ¬balanced n h → nim_wins n h by nim_play(n, sum h n, h, eq_refl(sum h n))
+  split
+    case
+      assume w
+      unfold nim_wins at w
+      have r1: ∀ g : N → N, (∀ g' : N → N, nim_move n g g' → ¬balanced n g') → balanced n g
+        fix g
+        assume all
+        contra no
+        get g' : N → N with m: nim_move n g g' and b: balanced n g' by only nim_repair(n, g, no)
+        by only all(g', m), b
+      have r2: ∀ g g' : N → N, nim_move n g g' → balanced n g' → ¬balanced n g
+        fix g g'
+        assume m b b2
+        by only nim_spoil(n, g, g', b2, m), b
+      exact w((λ g : N → N, ¬balanced n g), (λ g : N → N, balanced n g), r1, r2)
+    case
+      exact p2
+
+theorem nim_two_heaps: ∀ x, ∀ h : N → N, h 0 = x → h 1 = x → nim_loses 2 h
+  say With two equal heaps, let the other player go first, and copy whatever they do.
+  fix x h
+  assume h0 h1
+  have b: balanced 2 h
+    unfold balanced
+    fix b
+    either c: lit b x or c: ¬lit b x by excluded_middle
+      case
+        use 1
+        have e: count (λ i, lit b (h i)) 2 = 2
+          apply count_all
+          fix i
+          assume hi
+          either z: i = 0 or z: i = 1 by only off_or_on, hi
+            case
+              rewrite z, h0
+              exact c
+            case
+              rewrite z, h1
+              exact c
+        rewrite e
+        by ring
+      case
+        use 0
+        have e: count (λ i, lit b (h i)) 2 = 0
+          apply count_none
+          fix i
+          assume hi
+          either z: i = 0 or z: i = 1 by only off_or_on, hi
+            case
+              rewrite z, h0
+              exact c
+            case
+              rewrite z, h1
+              exact c
+        rewrite e
+        by ring
+  get p1: balanced 2 h → nim_loses 2 h by nim_play(2, sum h 2, h, eq_refl(sum h 2))
+  by only p1, b

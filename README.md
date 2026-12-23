@@ -2,9 +2,9 @@
 
 A pile of theorems in which every stone rests on the stones it uses, down to five axioms. No stone goes on until a machine has checked its proof.
 
-![The cairn: 319 dark stones piled on five slabs against an orange sky](cairn.png)
+![The cairn: 372 dark stones piled on five slabs against an orange sky](cairn.png)
 
-Near the bottom you will find that 2 + 2 = 4. Further up: there is no last prime, √2 is not a fraction, every number is a product of primes in one way only, 1³ + 2³ + ... + n³ = (1 + 2 + ... + n)², Wilson's theorem, Fermat's little theorem, Cantor's diagonal, and why any switch on a stairwell can turn the light on or off. The capstone is Fermat's theorem on which primes are the sum of two squares, by way of Don Zagier's one-sentence proof with windmills.
+Near the bottom you will find that 2 + 2 = 4. Further up: there is no last prime, √2 is not a fraction, every number is a product of primes in one way only, 1³ + 2³ + ... + n³ = (1 + 2 + ... + n)², Wilson's theorem, Fermat's little theorem, Cantor's diagonal, Euclid's perfect numbers and Euler's proof that there are no other even ones, why RSA gives back the message it locked, Ramsey's theorem that endless disorder is impossible, how to win at Nim, and why any switch on a stairwell can turn the light on or off. The capstone is Fermat's theorem on which primes are the sum of two squares, by way of Don Zagier's one-sentence proof with windmills.
 
 ## Look at it
 

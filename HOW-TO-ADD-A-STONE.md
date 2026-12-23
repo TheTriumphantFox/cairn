@@ -40,7 +40,7 @@ theorem dvd_add: ∀ a b c, a ∣ b → a ∣ c → a ∣ b + c
 
 `∀ x y, ...`, `∃ x, ...`, `→ ↔ ∧ ∨ ¬`, `= ≠ ≤ < ≥ >`, `a ∣ b` (divides), `a ∤ b`, `a ≡ b [m]` (same on a clock of m hours), `+ - * ^ / %`, `n!`, `∑ i < n, f i`, `∏ i < n, f i`, `#{i < n | P i}` (how many), `if p then a else b`.
 
-Variables are numbers unless you say otherwise: `∀ f : N → N, ∀ P : N → Prop, ...`. Bounded forms work too: `∀ i < n, P i`. A sum's body stops at `+` and `=`, so put parentheses round a longer one: `∑ i < n, (f i + 1)`. The same goes for the bound: `∑ i < (n + 1), i`.
+Variables are numbers unless you say otherwise: `∀ f : N → N, ∀ P : N → Prop, ...`. So are those of a `λ`: `(λ n, λ s : N → N, ...)`. Bounded forms work too: `∀ i < n, P i`. A sum's body stops at `+` and `=`, so put parentheses round a longer one: `∑ i < n, (f i + 1)`. The same goes for the bound: `∑ i < (n + 1), i`. It does not stop at `*`, so a sum or product that is then multiplied needs parentheses of its own: `(∏ i < n, f i) * a`.
 
 `define name (a b : N) := ...` makes a new word. (`-` has no definition yet. Nothing so far has needed it.)
 
@@ -83,10 +83,8 @@ Any stone can be given arguments, terms or facts, with `_` for "work it out": `m
 
 In rough order of weight:
 
-- 2ᵏ(2ᵏ⁺¹ - 1) is perfect when 2ᵏ⁺¹ - 1 is prime (Euclid)
-- Euler's version of Fermat's little theorem, and why RSA decrypts what it encrypts
-- the infinite Ramsey theorem for pairs
-- Nim: who wins, and how
+- the infinite Ramsey theorem for any number of colours, and the finite one that follows from it
+- the totient of a product is the product of the totients, when the two numbers share nothing
 - every prime has a primitive root
 - every number is the sum of four squares (Lagrange). There are no negative numbers here, which is where it will hurt.
 - between n and 2n there is always a prime (Bertrand)

@@ -232,6 +232,9 @@ def _justify(goal, tokens, ctx):
             raise Stuck('ring proves equations')
         return arith.ring(*r)
     facts = ([] if only else list(ctx.facts.values())) + ths
+    for f in facts:
+        if f.concl is goal:         # precisely what was asked, whatever it quantifies over
+            return f
     target = goal
     if defs:
         names = frozenset(defs)

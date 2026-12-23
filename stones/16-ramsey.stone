@@ -1,0 +1,418 @@
+# Order in any chaos
+
+theorem course_of_values: ∀ F : N → (N → N) → N, (∀ n, ∀ s t : N → N, (∀ i < n, s i = t i) → F n s = F n t) → ∃ s : N → N, ∀ n, s n = F n s
+  say A sequence may be built by a rule that looks back at everything so far.
+  why Any two finite beginnings that obey the rule agree as far as they both go. So let the n-th term be whatever such beginnings say it is.
+  fix F
+  assume h
+  have agree: ∀ n, ∀ s t : N → N, (∀ i < n, s i = F i s) → (∀ i < n, t i = F i t) → ∀ i < n, s i = t i
+    fix n s t
+    assume hs ht
+    fix i
+    strong i ih
+    assume hi
+    have e: F i s = F i t
+      apply h
+      fix j
+      assume hj
+      have hj2: j < n by only hj, hi
+      by only ih(j, hj, hj2)
+    rewrite hs(i, hi), ht(i, hi)
+    exact e
+  have begin: ∀ n, ∃ s : N → N, ∀ i < n, s i = F i s
+    fix n
+    induct n
+      base
+        use (λ i, 0)
+        fix i
+        assume hi
+        by hi
+      step ih
+        get s : N → N with hs: ∀ i < n, s i = F i s by ih
+        have keep: ∀ i < n, (if i = n then F n s else s i) = s i
+          fix i
+          assume hi
+          apply if_false
+          by hi
+        use (λ i, if i = n then F n s else s i)
+        fix i
+        assume hi
+        have same: F i (λ i, if i = n then F n s else s i) = F i s
+          apply h
+          fix j
+          assume hj
+          have hj2: j < n by only hj, hi
+          by only keep(j, hj2)
+        rewrite same
+        either c: i = n or c: i ≠ n by excluded_middle
+          case
+            rewrite c
+            by only if_true, eq_refl
+          case
+            have hi2: i < n by only hi, c
+            rewrite keep(i, hi2)
+            exact hs(i, hi2)
+  have term: ∀ n, ∃ v, ∃ t : N → N, (∀ i < (n + 1), t i = F i t) ∧ t n = v
+    fix n
+    get t : N → N with ht: ∀ i < (n + 1), t i = F i t by begin(n + 1)
+    use t n, t
+    by ht
+  use (λ n, pick (λ v, ∃ t : N → N, (∀ i < (n + 1), t i = F i t) ∧ t n = v))
+  have good: ∀ n, ∃ t : N → N, (∀ i < (n + 1), t i = F i t) ∧ t n = pick (λ v, ∃ t : N → N, (∀ i < (n + 1), t i = F i t) ∧ t n = v)
+    fix n
+    get v with hv: ∃ t : N → N, (∀ i < (n + 1), t i = F i t) ∧ t n = v by term(n)
+    exact pick_spec((λ v, ∃ t : N → N, (∀ i < (n + 1), t i = F i t) ∧ t n = v), v, hv)
+  fix n
+  get t : N → N with h1: ∀ i < (n + 1), t i = F i t and h2: t n = pick (λ v, ∃ t : N → N, (∀ i < (n + 1), t i = F i t) ∧ t n = v) by good(n)
+  have last: n < n + 1 by arith
+  rewrite ← h2, h1(n, last)
+  apply h
+  fix i
+  assume hi
+  get u : N → N with u1: ∀ j < (i + 1), u j = F j u and u2: u i = pick (λ v, ∃ t : N → N, (∀ j < (i + 1), t j = F j t) ∧ t i = v) by good(i)
+  rewrite ← u2
+  have t1: ∀ j < (i + 1), t j = F j t
+    fix j
+    assume hj
+    have hj2: j < n + 1 by only hj, hi
+    exact h1(j, hj2)
+  have li: i < i + 1 by arith
+  exact agree(i + 1, t, u, t1, u1, i, li)
+
+define smallest_rule (P : N → Prop) (v : N) := (P v ∧ ∀ u < v, ¬P u) ∨ ((¬∃ w, P w) ∧ v = 0)
+  say Either v is the smallest number with the property, or nothing has it and v is zero.
+
+define smallest (P : N → Prop) := pick (smallest_rule P)
+  say The smallest number with the property P, or zero if there is none.
+
+theorem smallest_obeys: ∀ P : N → Prop, smallest_rule P (smallest P)
+  say There is always such a number.
+  fix P
+  have e: ∃ v, smallest_rule P v
+    unfold smallest_rule
+    either c: ∃ w, P w or c: ¬∃ w, P w by excluded_middle
+      case
+        get v with h1: P v and h2: ∀ u, u < v → ¬P u by only least(P), c
+        use v
+        left
+        by only h1, h2
+      case
+        use 0
+        right
+        by only c, eq_refl
+  get v with hv: smallest_rule P v by e
+  unfold smallest
+  exact pick_spec(smallest_rule P, v, hv)
+
+theorem smallest_has: ∀ P : N → Prop, (∃ v, P v) → P (smallest P)
+  say If anything has the property, the smallest one does.
+  fix P
+  assume h
+  have r: smallest_rule P (smallest P) by smallest_obeys
+  unfold smallest_rule at r
+  by only r, h
+
+theorem smallest_congr: ∀ P Q : N → Prop, (∀ v, P v ↔ Q v) → smallest P = smallest Q
+  say Two descriptions of the same things have the same smallest.
+  fix P Q
+  assume h
+  have p: smallest_rule P (smallest P) by smallest_obeys
+  have q: smallest_rule Q (smallest Q) by smallest_obeys
+  unfold smallest_rule at p
+  unfold smallest_rule at q
+  either p1: P (smallest P) ∧ ∀ u < smallest P, ¬P u or p1: (¬∃ w, P w) ∧ smallest P = 0 by p
+    case
+      get p2: P (smallest P) and p3: ∀ u < smallest P, ¬P u by p1
+      have qe: Q (smallest P) by only h, p2
+      get q2: Q (smallest Q) and q3: ∀ u < smallest Q, ¬Q u by only q, qe
+      have pe: P (smallest Q) by only h, q2
+      apply eq_by_squeeze
+        case
+          assume l
+          by only q3(smallest P, l), qe
+        case
+          assume l
+          by only p3(smallest Q, l), pe
+    case
+      get p2: ¬∃ w, P w and p3: smallest P = 0 by p1
+      have none: ¬∃ w, Q w
+        assume g
+        get w with hw: Q w by g
+        by only p2, h(w), hw
+      by only q, none, p3
+
+theorem choose_in_turn: ∀ G : N → (N → N) → N → Prop, (∀ n v, ∀ s t : N → N, (∀ i < n, s i = t i) → G n s v → G n t v) → (∀ n, ∀ s : N → N, (∀ i < n, G i s (s i)) → ∃ v, G n s v) → ∃ s : N → N, ∀ n, G n s (s n)
+  say If you can always make the next choice, whatever you chose before, then you can make them all.
+  fix G
+  assume local next
+  have rule: ∀ n, ∀ s t : N → N, (∀ i < n, s i = t i) → smallest (G n s) = smallest (G n t)
+    fix n s t
+    assume h
+    have h2: ∀ i < n, t i = s i
+      fix i
+      assume hi
+      by only h(i, hi)
+    apply smallest_congr
+    fix v
+    split
+      case
+        exact local(n, v, s, t, h)
+      case
+        exact local(n, v, t, s, h2)
+  get s : N → N with hs: ∀ n, s n = smallest (G n s) by only course_of_values((λ n, λ s : N → N, smallest (G n s)), rule)
+  use s
+  fix n
+  strong n ih
+  have e: ∃ v, G n s v by only next(n, s, ih)
+  have g: G n s (smallest (G n s)) by only smallest_has(G n s), e
+  have q: smallest (G n s) = s n by only eq_sym, hs
+  exact subst((λ v, G n s v), smallest (G n s), s n, q, g)
+
+# Ramsey's theorem
+
+define endless (A : N → Prop) := ∀ m, ∃ n, m ≤ n ∧ A n
+  say A set of numbers that never runs out.
+
+theorem endless_wider: ∀ A B : N → Prop, endless A → (∀ n, A n → B n) → endless B
+  say Whatever contains an endless set is endless.
+  fix A B
+  unfold endless
+  assume h g
+  fix m
+  get n with h1: m ≤ n and h2: A n by h(m)
+  use n
+  by only h1, g, h2
+
+theorem endless_beyond: ∀ A : N → Prop, ∀ x, endless A → endless (λ n, A n ∧ x < n)
+  say Throw away a beginning, and an endless set is still endless.
+  fix A x
+  unfold endless
+  assume h
+  fix m
+  get n with h1: m + (x + 1) ≤ n and h2: A n by h(m + (x + 1))
+  use n
+  split
+    case by only h1
+    case by only h2
+    case by only h1
+
+theorem ramsey_warm: ∀ c : N → N → Prop, (∀ A : N → Prop, endless A → ∃ x, A x ∧ endless (λ y, A y ∧ c x y)) → ∃ s : N → N, ∀ n, ∀ i < n, s i < s n ∧ c (s i) (s n)
+  say Suppose every endless crowd has someone who knows endlessly many of the others. Then an endless chain can be picked in which everyone knows everyone after them.
+  why Pick such a person, keep only the people they know, and pick again from those. The crowd never runs out.
+  fix c
+  assume h
+  have start: ∀ n, ∀ s : N → N, (∀ k < n, (∀ i < k, s i < s k ∧ c (s i) (s k)) ∧ endless (λ y, (∀ i < k, s i < y ∧ c (s i) y) ∧ s k < y ∧ c (s k) y)) → endless (λ y, ∀ i < n, s i < y ∧ c (s i) y)
+    fix n s
+    assume g
+    either z: n = 0 or z: ∃ k, n = k + 1 by zero_or_succ
+      case
+        unfold endless
+        fix m
+        use m
+        split
+          case by arith
+          case
+            fix i
+            assume hi
+            by only hi, z
+      case
+        get k with hk: n = k + 1 by z
+        have kn: k < n by only hk
+        get g1: ∀ i < k, s i < s k ∧ c (s i) (s k) and g2: endless (λ y, (∀ i < k, s i < y ∧ c (s i) y) ∧ s k < y ∧ c (s k) y) by g(k, kn)
+        apply endless_wider((λ y, (∀ i < k, s i < y ∧ c (s i) y) ∧ s k < y ∧ c (s k) y), _, g2)
+        fix y
+        assume hy
+        get y1: ∀ i < k, s i < y ∧ c (s i) y and y2: s k < y ∧ c (s k) y by hy
+        fix i
+        assume hi
+        either e: i = k or e: i ≠ k by excluded_middle
+          case
+            rewrite e
+            exact y2
+          case
+            have hi2: i < k by only hi, hk, e
+            exact y1(i, hi2)
+  have local: ∀ n v, ∀ s t : N → N, (∀ i < n, s i = t i) → (∀ i < n, s i < v ∧ c (s i) v) ∧ endless (λ y, (∀ i < n, s i < y ∧ c (s i) y) ∧ v < y ∧ c v y) → (∀ i < n, t i < v ∧ c (t i) v) ∧ endless (λ y, (∀ i < n, t i < y ∧ c (t i) y) ∧ v < y ∧ c v y)
+    fix n v s t
+    assume e g
+    get g1: ∀ i < n, s i < v ∧ c (s i) v and g2: endless (λ y, (∀ i < n, s i < y ∧ c (s i) y) ∧ v < y ∧ c v y) by g
+    have move: ∀ y, (∀ i < n, s i < y ∧ c (s i) y) → ∀ i < n, t i < y ∧ c (t i) y
+      fix y
+      assume hy
+      fix i
+      assume hi
+      rewrite ← e(i, hi)
+      exact hy(i, hi)
+    split
+      case
+        exact move(v, g1)
+      case
+        apply endless_wider((λ y, (∀ i < n, s i < y ∧ c (s i) y) ∧ v < y ∧ c v y), _, g2)
+        fix y
+        assume hy
+        get y1: ∀ i < n, s i < y ∧ c (s i) y and y2: v < y ∧ c v y by hy
+        split
+          case
+            exact move(y, y1)
+          case
+            exact y2
+  have next: ∀ n, ∀ s : N → N, (∀ k < n, (∀ i < k, s i < s k ∧ c (s i) (s k)) ∧ endless (λ y, (∀ i < k, s i < y ∧ c (s i) y) ∧ s k < y ∧ c (s k) y)) → ∃ v, (∀ i < n, s i < v ∧ c (s i) v) ∧ endless (λ y, (∀ i < n, s i < y ∧ c (s i) y) ∧ v < y ∧ c v y)
+    fix n s
+    assume g
+    have a: endless (λ y, ∀ i < n, s i < y ∧ c (s i) y) by only start(n, s, g)
+    get x with h1: ∀ i < n, s i < x ∧ c (s i) x and h2: endless (λ y, (∀ i < n, s i < y ∧ c (s i) y) ∧ c x y) by only h((λ y, ∀ i < n, s i < y ∧ c (s i) y), a)
+    use x
+    split
+      case
+        exact h1
+      case
+        apply endless_wider((λ y, ((∀ i < n, s i < y ∧ c (s i) y) ∧ c x y) ∧ x < y), _)
+          case
+            exact endless_beyond((λ y, (∀ i < n, s i < y ∧ c (s i) y) ∧ c x y), x, h2)
+          case
+            fix y
+            assume hy
+            get y1: ∀ i < n, s i < y ∧ c (s i) y and y2: c x y and y3: x < y by only hy
+            split
+              case
+                exact y1
+              case by only y2, y3
+  get s : N → N with hs: ∀ n, (∀ i < n, s i < s n ∧ c (s i) (s n)) ∧ endless (λ y, (∀ i < n, s i < y ∧ c (s i) y) ∧ s n < y ∧ c (s n) y) by only choose_in_turn((λ n, λ s : N → N, λ v, (∀ i < n, s i < v ∧ c (s i) v) ∧ endless (λ y, (∀ i < n, s i < y ∧ c (s i) y) ∧ v < y ∧ c v y)), local, next)
+  use s
+  fix n
+  get r: ∀ i < n, s i < s n ∧ c (s i) (s n) by hs(n)
+  exact r
+
+theorem ramsey_cold: ∀ c : N → N → Prop, ∀ A : N → Prop, endless A → (∀ x, A x → ¬endless (λ y, A y ∧ c x y)) → ∃ s : N → N, ∀ n, ∀ i < n, s i < s n ∧ ¬c (s i) (s n)
+  say Suppose instead there is an endless crowd in which nobody knows endlessly many others. Then an endless chain can be picked in which nobody knows anyone after them.
+  why After any finite number of picks, the people they know have all gone by at some point. Pick the next one from beyond it.
+  fix c A
+  assume ha h
+  have beyond: ∀ n, ∀ s : N → N, (∀ i < n, A (s i)) → ∃ m, ∀ y, m ≤ y → A y → ∀ i < n, s i < y ∧ ¬c (s i) y
+    fix n s
+    induct n
+      base
+        assume g
+        use 0
+        fix y
+        assume h1 h2
+        fix i
+        assume hi
+        by only hi
+      step ih
+        assume g
+        have g2: ∀ i < n, A (s i)
+          fix i
+          assume hi
+          have hi2: i < n + 1 by only hi
+          exact g(i, hi2)
+        get m with hm: ∀ y, m ≤ y → A y → ∀ i < n, s i < y ∧ ¬c (s i) y by only ih(g2)
+        have last: n < n + 1 by arith
+        have stop: ∃ k, ∀ y, k ≤ y → ¬(A y ∧ c (s n) y)
+          contra no
+          apply h(s n, g(n, last))
+          unfold endless
+          fix k
+          contra no2
+          apply no
+          use k
+          fix y
+          assume l b
+          apply no2
+          use y
+          by only l, b
+        get k with hk: ∀ y, k ≤ y → ¬(A y ∧ c (s n) y) by stop
+        use m + k + (s n + 1)
+        fix y
+        assume l ay
+        have l1: m ≤ y by only l
+        have l2: k ≤ y by only l
+        fix i
+        assume hi
+        either e: i = n or e: i ≠ n by excluded_middle
+          case
+            rewrite e
+            split
+              case by only l
+              case by only hk(y, l2), ay
+          case
+            have hi2: i < n by only hi, e
+            exact hm(y, l1, ay, i, hi2)
+  have local: ∀ n v, ∀ s t : N → N, (∀ i < n, s i = t i) → A v ∧ (∀ i < n, s i < v ∧ ¬c (s i) v) → A v ∧ (∀ i < n, t i < v ∧ ¬c (t i) v)
+    fix n v s t
+    assume e g
+    get g1: A v and g2: ∀ i < n, s i < v ∧ ¬c (s i) v by g
+    split
+      case by only g1
+      case
+        fix i
+        assume hi
+        rewrite ← e(i, hi)
+        exact g2(i, hi)
+  have next: ∀ n, ∀ s : N → N, (∀ k < n, A (s k) ∧ (∀ i < k, s i < s k ∧ ¬c (s i) (s k))) → ∃ v, A v ∧ (∀ i < n, s i < v ∧ ¬c (s i) v)
+    fix n s
+    assume g
+    have g2: ∀ i < n, A (s i)
+      fix i
+      assume hi
+      by only g(i, hi)
+    get m with hm: ∀ y, m ≤ y → A y → ∀ i < n, s i < y ∧ ¬c (s i) y by only beyond(n, s, g2)
+    unfold endless at ha
+    get v with v1: m ≤ v and v2: A v by ha(m)
+    use v
+    split
+      case by only v2
+      case
+        exact hm(v, v1, v2)
+  get s : N → N with hs: ∀ n, A (s n) ∧ (∀ i < n, s i < s n ∧ ¬c (s i) (s n)) by only choose_in_turn((λ n, λ s : N → N, λ v, A v ∧ (∀ i < n, s i < v ∧ ¬c (s i) v)), local, next)
+  use s
+  fix n
+  get r1: A (s n) and r: ∀ i < n, s i < s n ∧ ¬c (s i) (s n) by hs(n)
+  exact r
+
+theorem ramsey: ∀ c : N → N → Prop, ∃ s : N → N, (∀ n, ∀ i < n, s i < s n) ∧ ((∀ n, ∀ i < n, c (s i) (s n)) ∨ (∀ n, ∀ i < n, ¬c (s i) (s n)))
+  say At a party that goes on forever, there are endlessly many people who all know each other, or endlessly many who are all strangers. (Ramsey, 1930) Complete disorder is impossible.
+  why Either every endless crowd has someone who knows endlessly many of the others in it, or some endless crowd has nobody like that. Each way, people can be picked one after another forever.
+  fix c
+  either h: ∀ A : N → Prop, endless A → ∃ x, A x ∧ endless (λ y, A y ∧ c x y) or h: ¬∀ A : N → Prop, endless A → ∃ x, A x ∧ endless (λ y, A y ∧ c x y) by excluded_middle
+    case
+      get s : N → N with hs: ∀ n, ∀ i < n, s i < s n ∧ c (s i) (s n) by only ramsey_warm(c, h)
+      use s
+      split
+        case
+          fix n i
+          assume hi
+          by only hs(n, i, hi)
+        case
+          left
+          fix n i
+          assume hi
+          by only hs(n, i, hi)
+    case
+      contra no
+      apply h
+      fix A
+      assume ha
+      contra g
+      have lonely: ∀ x, A x → ¬endless (λ y, A y ∧ c x y)
+        fix x
+        assume ax e
+        apply g
+        use x
+        split
+          case by only ax
+          case
+            exact e
+      get s : N → N with hs: ∀ n, ∀ i < n, s i < s n ∧ ¬c (s i) (s n) by only ramsey_cold(c, A, ha, lonely)
+      apply no
+      use s
+      split
+        case
+          fix n i
+          assume hi
+          by only hs(n, i, hi)
+        case
+          right
+          fix n i
+          assume hi
+          by only hs(n, i, hi)

@@ -1,0 +1,436 @@
+# Perfect numbers
+
+theorem sum_beyond: ∀ f : N → N, ∀ m n, (∀ i, m ≤ i → f i = 0) → m ≤ n → sum f n = sum f m
+  say If everything from some point on is zero, it does not matter how much further you add.
+  fix f m n
+  assume h le
+  get k with hk: m + k = n by le_witness, le
+  rewrite ← hk, sum_append
+  have z: ∑ i < k, f (m + i) = ∑ i < k, 0
+    apply sum_congr
+    fix i
+    assume hi
+    apply h
+    by le_add
+  rewrite z, sum_const
+  by ring
+
+theorem sum_even_odd: ∀ f : N → N, ∀ n, sum f (2 * n) = ∑ i < n, f (2 * i) + ∑ i < n, f (2 * i + 1)
+  say Add up the houses on the even side of the street, then the odd side, and you have the whole street.
+  fix f n
+  induct n
+    base
+      have z: 2 * 0 = 0 by ring
+      rewrite z, sum_zero, sum_zero, sum_zero
+      by ring
+    step ih
+      have e: 2 * (n + 1) = 2 * n + 1 + 1 by ring
+      rewrite e, sum_succ, sum_succ, sum_succ, sum_succ, ih
+      by ring
+
+theorem sum_two_terms: ∀ f : N → N, ∀ n a b, a < b → b < n → f a + f b ≤ sum f n
+  say Any two terms together are at most the total.
+  fix f n a b
+  assume h
+  induct n
+    base
+      assume g
+      by arith
+    step ih
+      assume g
+      rewrite sum_succ
+      either c: b = n or c: b < n by le_or_lt(n, b), g
+        case
+          subst c
+          get k with hk: a + 1 + k = n by le_witness(a + 1, n), h
+          have e: sum f n = sum f (a + 1) + ∑ i < k, f (a + 1 + i)
+            rewrite ← hk
+            by only sum_append
+          have e2: sum f (a + 1) = sum f a + f a by sum_succ
+          by e, e2
+        case by ih
+
+define divisor_sum (n : N) := ∑ i < (n + 1), (if i ∣ n then i else 0)
+  say Everything that divides n, n itself included, added up.
+
+theorem divisor_sum_bound: ∀ n m, 0 < n → n < m → divisor_sum n = ∑ i < m, (if i ∣ n then i else 0)
+  say Looking for divisors beyond n finds no more of them.
+  fix n m
+  assume hn h
+  unfold divisor_sum
+  apply eq_sym
+  apply sum_beyond
+    case
+      fix i
+      assume hi
+      apply if_false
+      assume d
+      by dvd_le(i, n), d, hi, hn
+    case by h
+
+theorem odd_divisor: ∀ i k m, 2 * i + 1 ∣ 2 ^ k * m → 2 * i + 1 ∣ m
+  say An odd number that divides m, doubled as often as you like, divided m to begin with.
+  fix i k m
+  have c: coprime (2 * i + 1) (2 ^ k)
+    induct k
+      base
+        rewrite pow_zero
+        unfold coprime
+        fix c
+        assume h1 h2
+        by dvd_one
+      step ih
+        rewrite pow_succ
+        apply coprime_mul
+          case by ih
+          case
+            apply coprime_comm
+            apply prime_coprime
+              case by two_prime
+              case
+                assume d
+                get j with hj: 2 * i + 1 = 2 * j by dvd_elim, d
+                by not_even_and_odd(j, i), hj
+  by coprime_dvd_of_dvd_mul(2 * i + 1, 2 ^ k, m), c
+
+theorem odd_divisors: ∀ j n, 2 * j + 1 ≤ 2 * n → divisor_sum (2 * j + 1) = ∑ i < n, (if 2 * i + 1 ∣ 2 * j + 1 then 2 * i + 1 else 0)
+  say An odd number has only odd divisors.
+  fix j n
+  assume h
+  have a: divisor_sum (2 * j + 1) = ∑ i < (2 * n), (if i ∣ 2 * j + 1 then i else 0)
+    have ne: 2 * j + 1 ≠ 2 * n
+      assume e
+      by not_even_and_odd(n, j), e
+    apply divisor_sum_bound
+      case by arith
+      case by h, ne
+  have b: ∑ i < n, (if 2 * i ∣ 2 * j + 1 then 2 * i else 0) = ∑ i < n, 0
+    apply sum_congr
+    fix i
+    assume hi
+    apply if_false
+    assume d
+    get k with hk: 2 * j + 1 = 2 * i * k by dvd_elim, d
+    by not_even_and_odd(i * k, j), hk
+  rewrite a, sum_even_odd((λ i, if i ∣ 2 * j + 1 then i else 0), n), b, sum_const
+  by ring
+
+theorem divisor_sum_doubled: ∀ j k, divisor_sum (2 ^ k * (2 * j + 1)) + divisor_sum (2 * j + 1) = 2 ^ (k + 1) * divisor_sum (2 * j + 1)
+  say Double an odd number k times, and its divisors add up to 1 + 2 + 4 + ... + 2ᵏ times what they did before.
+  why Doubling n doubles each divisor it had, and those are all the even divisors of 2n. The odd ones are the divisors of the odd number you started from.
+  fix j k
+  induct k
+    base
+      rewrite pow_zero, one_mul, pow_succ, pow_zero
+      by ring
+    step ih
+      have e: 2 ^ (k + 1) * (2 * j + 1) = 2 * (2 ^ k * (2 * j + 1))
+        rewrite pow_succ
+        by ring
+      get n with hn: n = 2 ^ k * (2 * j + 1) by exists_intro((λ n, n = 2 ^ k * (2 * j + 1)), 2 ^ k * (2 * j + 1)), eq_refl
+      have big: 2 * j + 1 ≤ n
+        have p: 1 * (2 * j + 1) ≤ 2 ^ k * (2 * j + 1)
+          apply mul_le_mul
+            case by pow_pos(2, k)
+            case by arith
+        by p, hn
+      have split_up: divisor_sum (2 * n) = 2 * divisor_sum n + divisor_sum (2 * j + 1)
+        have evens: ∑ i < (n + 1), (if 2 * i ∣ 2 * n then 2 * i else 0) = 2 * divisor_sum n
+          unfold divisor_sum
+          rewrite ← sum_mul
+          apply sum_congr
+          fix i
+          assume hi
+          either c: i ∣ n or c: ¬(i ∣ n) by excluded_middle
+            case
+              have d: 2 * i ∣ 2 * n
+                get t with ht: n = i * t by dvd_elim, c
+                apply dvd_intro(2 * i, 2 * n, t)
+                rewrite ht
+                by ring
+              rewrite if_true(i ∣ n, i, 0, c), if_true(2 * i ∣ 2 * n, 2 * i, 0, d)
+            case
+              have d: ¬(2 * i ∣ 2 * n)
+                assume d
+                by c, dvd_cancel(2, i, n), d
+              rewrite if_false(i ∣ n, i, 0, c), if_false(2 * i ∣ 2 * n, 2 * i, 0, d)
+              by ring
+        have odds: ∑ i < (n + 1), (if 2 * i + 1 ∣ 2 * n then 2 * i + 1 else 0) = divisor_sum (2 * j + 1)
+          have o: divisor_sum (2 * j + 1) = ∑ i < (n + 1), (if 2 * i + 1 ∣ 2 * j + 1 then 2 * i + 1 else 0)
+            apply odd_divisors
+            by big
+          rewrite o
+          apply sum_congr
+          fix i
+          assume hi
+          either c: 2 * i + 1 ∣ 2 * j + 1 or c: ¬(2 * i + 1 ∣ 2 * j + 1) by excluded_middle
+            case
+              have d: 2 * i + 1 ∣ 2 * n
+                rewrite hn, ← e
+                by only dvd_mul_left, c
+              rewrite if_true(2 * i + 1 ∣ 2 * j + 1, 2 * i + 1, 0, c), if_true(2 * i + 1 ∣ 2 * n, 2 * i + 1, 0, d)
+            case
+              have d: ¬(2 * i + 1 ∣ 2 * n)
+                assume d
+                rewrite hn, ← e at d
+                by only c, odd_divisor(i, k + 1, 2 * j + 1), d
+              rewrite if_false(2 * i + 1 ∣ 2 * j + 1, 2 * i + 1, 0, c), if_false(2 * i + 1 ∣ 2 * n, 2 * i + 1, 0, d)
+        have all: divisor_sum (2 * n) = ∑ i < (2 * (n + 1)), (if i ∣ 2 * n then i else 0)
+          apply divisor_sum_bound
+            case by big
+            case by arith
+        rewrite all, sum_even_odd((λ i, if i ∣ 2 * n then i else 0), n + 1), evens, odds
+      rewrite ← hn at ih
+      rewrite e, ← hn, split_up, pow_succ(2, k + 1)
+      by only ih
+
+theorem divisor_sum_split: ∀ n, divisor_sum n = ∑ i < n, (if i ∣ n then i else 0) + n
+  say Set the number itself apart from its smaller divisors.
+  fix n
+  unfold divisor_sum
+  rewrite sum_succ, if_true(n ∣ n, n, 0, dvd_refl(n))
+
+theorem divisor_sum_prime: ∀ p, prime p → divisor_sum p = p + 1
+  say The divisors of a prime are itself and one, which add up to one more than itself.
+  fix p
+  assume hp
+  have p2: 2 ≤ p by prime_ge_two
+  have a: ∑ i < p, (if i ∣ p then i else 0) = ∑ i < 2, (if i ∣ p then i else 0)
+    get k with hk: 2 + k = p by le_witness, p2
+    have z: ∑ i < k, (if 2 + i ∣ p then 2 + i else 0) = ∑ i < k, 0
+      apply sum_congr
+      fix i
+      assume hi
+      apply if_false
+      assume d
+      by prime_divisor(p, 2 + i), hp, d, hi, hk
+    have s: ∑ i < (2 + k), (if i ∣ p then i else 0) = ∑ i < 2, (if i ∣ p then i else 0) + ∑ i < k, (if 2 + i ∣ p then 2 + i else 0)
+      exact sum_append((λ i, if i ∣ p then i else 0), 2, k)
+    rewrite z, sum_const, hk at s
+    by s
+  have two: 2 = 0 + 1 + 1 by ring
+  have zero: (if 0 ∣ p then 0 else 0) = 0 by if_cases(0 ∣ p, 0, 0)
+  have b: ∑ i < 2, (if i ∣ p then i else 0) = 1
+    have one: 0 + 1 = 1 by ring
+    rewrite two, sum_succ, sum_succ, sum_zero, zero, zero_add, one
+    exact if_true(1 ∣ p, 1, 0, one_dvd(p))
+  rewrite divisor_sum_split, a, b
+  by ring
+
+theorem prime_of_divisor_sum: ∀ n, 2 ≤ n → divisor_sum n = n + 1 → prime n
+  say And only the divisors of a prime add up to so little.
+  fix n
+  assume h2 h
+  unfold prime
+  split
+    case by h2
+    case
+      fix d
+      assume hd
+      contra no
+      have d1: d ≠ 1 by no
+      have dn: d ≠ n by no
+      have le: d ≤ n by dvd_le, h2
+      have d0: d ≠ 0
+        assume z
+        rewrite z at hd
+        by zero_dvd(n), h2
+      have t: (if 1 ∣ n then 1 else 0) + (if d ∣ n then d else 0) ≤ ∑ i < n, (if i ∣ n then i else 0)
+        apply sum_two_terms((λ i, if i ∣ n then i else 0), n, 1, d)
+          case by d0, d1
+          case by le, dn
+      rewrite if_true(1 ∣ n, 1, 0, one_dvd(n)), if_true(d ∣ n, d, 0, hd) at t
+      have s: divisor_sum n = ∑ i < n, (if i ∣ n then i else 0) + n by only divisor_sum_split
+      by only s, t, h, d0
+
+define perfect (n : N) := 0 < n ∧ ∑ i < n, (if i ∣ n then i else 0) = n
+  say A number that is exactly the sum of its smaller divisors, like 6 = 1 + 2 + 3.
+
+theorem perfect_iff: ∀ n, 0 < n → (perfect n ↔ divisor_sum n = 2 * n)
+  say Count the number among its own divisors, and perfect means they add up to twice the number.
+  fix n
+  assume hn
+  have s: divisor_sum n = ∑ i < n, (if i ∣ n then i else 0) + n by only divisor_sum_split
+  unfold perfect
+  split
+    case
+      assume h
+      get h1: 0 < n and h2: ∑ i < n, (if i ∣ n then i else 0) = n by h
+      by only s, h2
+    case
+      assume h
+      split
+        case by hn
+        case by only s, h
+
+theorem euclid_perfect: ∀ k q, prime q → 2 ^ (k + 1) = q + 1 → perfect (2 ^ k * q)
+  say Add 1 + 2 + 4 + ... until the total is a prime, multiply that prime by the last number added, and the result is perfect. (Euclid, Elements IX.36)
+  why The divisors of a prime q add up to q + 1. Doubling k times multiplies that by 1 + 2 + ... + 2ᵏ, which is q. So all the divisors of 2ᵏ·q together make q·(q + 1) = q·2ᵏ⁺¹, which is twice the number.
+  fix k q
+  assume hq h
+  have q2: 2 ≤ q by prime_ge_two
+  get j with hj: q = 2 * j + 1
+    either c: ∃ j, q = 2 * j or c: ∃ j, q = 2 * j + 1 by even_or_odd
+      case
+        get j with hj: q = 2 * j by c
+        rewrite pow_succ at h
+        by not_even_and_odd(2 ^ k, j), h, hj
+      case by c
+  have pos: 0 < 2 ^ k * q by mul_pos, pow_pos, q2
+  have t: divisor_sum (2 ^ k * q) + divisor_sum q = 2 ^ (k + 1) * divisor_sum q
+    rewrite hj
+    by only divisor_sum_doubled
+  have dq: divisor_sum q = q + 1 by only divisor_sum_prime, hq
+  rewrite dq, h at t
+  have r: 2 * (2 ^ k * q) = (q + 1) * q
+    rewrite ← h, pow_succ
+    by ring
+  have goal: divisor_sum (2 ^ k * q) = 2 * (2 ^ k * q) by only t, r
+  by only perfect_iff, pos, goal
+
+theorem odd_part: ∀ n, 0 < n → ∃ k j, n = 2 ^ k * (2 * j + 1)
+  say Halve a number until it will not halve any more, and what is left is odd.
+  fix n
+  strong n ih
+  assume hn
+  either c: ∃ m, n = 2 * m or c: ∃ m, n = 2 * m + 1 by even_or_odd
+    case
+      get m with hm: n = 2 * m by c
+      have m0: 0 < m by hm, hn
+      have less: m < n by hm, m0
+      get k j with h: m = 2 ^ k * (2 * j + 1) by ih(m, less, m0)
+      use k + 1, j
+      rewrite hm, h, pow_succ
+      by ring
+    case
+      get j with hj: n = 2 * j + 1 by c
+      use 0, j
+      rewrite hj, pow_zero
+      by ring
+
+theorem euler_perfect: ∀ m, perfect (2 * m) → ∃ k q, prime q ∧ 2 ^ (k + 1) = q + 1 ∧ 2 * m = 2 ^ k * q
+  say Euclid's recipe makes every even perfect number there is. This half waited about two thousand years for Euler. Whether there is an odd one, nobody knows.
+  why Write the number as 2ᵏ times an odd q. The divisors of q must then add up to q and just one more number d, where d also divides q. But one divides q too, so d has to be one, and q has no other divisors.
+  fix m
+  assume h
+  have pos: 0 < 2 * m
+    unfold perfect at h
+    by h
+  have s: divisor_sum (2 * m) = 2 * (2 * m) by only perfect_iff, pos, h
+  have m0: 0 < m by pos
+  get k j with hm: m = 2 ^ k * (2 * j + 1) by odd_part, m0
+  have e: 2 * m = 2 ^ (k + 1) * (2 * j + 1)
+    rewrite hm, pow_succ
+    by ring
+  have t: divisor_sum (2 ^ (k + 1) * (2 * j + 1)) + divisor_sum (2 * j + 1) = 2 ^ (k + 1 + 1) * divisor_sum (2 * j + 1) by only divisor_sum_doubled
+  rewrite ← e, s, e at t
+  have big: 4 ≤ 2 ^ (k + 1 + 1)
+    have p: 1 ≤ 2 ^ k by pow_pos(2, k)
+    rewrite pow_succ, pow_succ
+    by p
+  get a with ha: 1 + a = 2 ^ (k + 1 + 1) by le_witness(1, 2 ^ (k + 1 + 1)), big
+  have a3: 3 ≤ a by ha, big
+  have t2: (1 + a) * (2 * j + 1) + divisor_sum (2 * j + 1) = (1 + a) * divisor_sum (2 * j + 1)
+    rewrite ha
+    rewrite ← t, pow_succ(2, k + 1)
+    by ring
+  have split_q: divisor_sum (2 * j + 1) = ∑ i < (2 * j + 1), (if i ∣ 2 * j + 1 then i else 0) + (2 * j + 1) by only divisor_sum_split
+  get d with hd: d = ∑ i < (2 * j + 1), (if i ∣ 2 * j + 1 then i else 0) by exists_intro((λ d, d = ∑ i < (2 * j + 1), (if i ∣ 2 * j + 1 then i else 0)), _), eq_refl
+  rewrite ← hd at split_q
+  have qd: 2 * j + 1 = a * d
+    rewrite split_q at t2
+    by only t2
+  have dq: d ∣ 2 * j + 1
+    rewrite qd
+    by only dvd_mul_left, dvd_refl
+  have d0: d ≠ 0
+    assume z
+    rewrite z, mul_zero at qd
+    by qd
+  have small: 3 * d ≤ a * d by mul_le_mul(3, a, d, d), a3
+  have less: d < 2 * j + 1 by small, qd, d0
+  have d1: d = 1
+    contra no
+    have b: (if 1 ∣ 2 * j + 1 then 1 else 0) + (if d ∣ 2 * j + 1 then d else 0) ≤ ∑ i < (2 * j + 1), (if i ∣ 2 * j + 1 then i else 0)
+      apply sum_two_terms((λ i, if i ∣ 2 * j + 1 then i else 0), 2 * j + 1, 1, d)
+        case by d0, no
+        case by less
+    rewrite if_true(1 ∣ 2 * j + 1, 1, 0, one_dvd(2 * j + 1)), if_true(d ∣ 2 * j + 1, d, 0, dq), ← hd at b
+    by only b
+  rewrite d1 at split_q
+  rewrite d1, mul_one at qd
+  use k + 1, 2 * j + 1
+  split
+    case
+      apply prime_of_divisor_sum
+        case by qd, a3
+        case by split_q
+    case by ha, qd
+    case by e
+
+theorem trial_division: ∀ n, 2 ≤ n → (∀ d, 2 ≤ d → d * d ≤ n → d ∤ n) → prime n
+  say To see that a number is prime, try dividing it by the numbers up to its square root. You need go no further.
+  why If n is d times k, then one of d and k is no bigger than the square root.
+  fix n
+  assume h2 h
+  unfold prime
+  split
+    case by h2
+    case
+      fix d
+      assume hd
+      contra no
+      have d1: d ≠ 1 by only no
+      have dn: d ≠ n by only no
+      get k with hk: n = d * k by dvd_elim, hd
+      have kd: k ∣ n
+        rewrite hk
+        by only dvd_mul_left, dvd_refl
+      have d0: d ≠ 0
+        assume z
+        rewrite z, zero_mul at hk
+        by only hk, h2
+      have k0: k ≠ 0
+        assume z
+        rewrite z, mul_zero at hk
+        by only hk, h2
+      have k1: k ≠ 1
+        assume z
+        rewrite z, mul_one at hk
+        by only dn, hk
+      have d2: 2 ≤ d by only d0, d1
+      have k2: 2 ≤ k by only k0, k1
+      either c: d ≤ k or c: k < d by only le_or_lt
+        case
+          have s: d * d ≤ d * k by only mul_le_left, c
+          rewrite ← hk at s
+          by only h(d, d2, s), hd
+        case
+          have s: k * k ≤ k * d by only mul_le_left, c
+          rewrite mul_comm(k, d), ← hk at s
+          by only h(k, k2, s), kd
+
+theorem seven_prime: prime 7
+  say Two does not divide it, and three is already past its square root.
+  apply trial_division
+    case by arith
+    case
+      fix d
+      assume h2 h hd
+      have small: d < 3
+        contra g
+        have b: 3 * 3 ≤ d * d by only mul_le_mul, g
+        by only b, h
+      have e: d = 2 by only h2, small
+      rewrite e at hd
+      get k with hk: 7 = 2 * k by dvd_elim, hd
+      have o: 2 * k = 2 * 3 + 1 by only hk
+      by only not_even_and_odd(k, 3), o
+
+theorem twenty_eight: perfect 28
+  say 1 + 2 + 4 + 7 + 14 = 28. Euclid's recipe with 1 + 2 + 4 = 7, which is prime.
+  have e: 2 ^ (2 + 1) = 7 + 1 by ring
+  have g: perfect (2 ^ 2 * 7) by euclid_perfect(2, 7, seven_prime, e)
+  have n: 2 ^ 2 * 7 = 28 by ring
+  rewrite n at g
+  exact g

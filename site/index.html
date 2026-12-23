@@ -446,7 +446,7 @@ const fetchText = async (url, onBytes) => {
   book.forEach((s) => { if (s.name) by[s.name] = s; });
   stones.forEach((s) => { uses[s.name] = s.uses; s.uses.forEach((u) => (holds[u] = holds[u] || []).push(s.name)); });
   $('n').textContent = num(stones.length);
-  $('starts').innerHTML = [['infinitely_many_primes', 'There is no last prime'], ['sqrt_two_irrational', '√2 is not a fraction'], ['fermat_two_squares', 'Primes and windmills'], ['cantor', 'Some infinities are bigger'], ['nicomachus', 'Cubes that add to a square'], ['party_of_six', 'A party of six'], ['two_coins', 'Two kinds of coin'], ['three_way_switches', 'The light on the stairs'], ['drinker', 'The drinker in the bar'], ['two_plus_two', 'Two and two']].filter(([n]) => by[n]).map(([n, t]) => `<li><a href="#${slug(n)}">${t}</a></li>`).join('');
+  $('starts').innerHTML = [['infinitely_many_primes', 'There is no last prime'], ['sqrt_two_irrational', '√2 is not a fraction'], ['fermat_two_squares', 'Primes and windmills'], ['cantor', 'Some infinities are bigger'], ['euclid_perfect', 'Perfect numbers'], ['rsa', 'Keeping a secret'], ['ramsey', 'Order in any chaos'], ['nim', 'How to win at Nim'], ['three_way_switches', 'The light on the stairs'], ['two_plus_two', 'Two and two']].filter(([n]) => by[n]).map(([n, t]) => `<li><a href="#${slug(n)}">${t}</a></li>`).join('');
   build();
   writeBook();
   $('q').addEventListener('input', find);
